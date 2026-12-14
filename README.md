@@ -6,7 +6,9 @@
 
 <p align="center">
   <strong>Know who to chase today.</strong><br>
-  A private, self-hosted job application tracker with an AI match check.
+  Track every job application, never miss a follow-up,<br>
+  and see how well you fit each job before you apply.<br>
+  Free, open source and private: your data stays with you.
 </p>
 
 <p align="center">
