@@ -28,7 +28,7 @@ export function RegisterList({ applications, now }: { applications: Application[
           aria-labelledby={`group-${group.key}`}
           className="mt-8 border-t border-rule-strong first-of-type:mt-0 first-of-type:border-t-0"
         >
-          <h3 id={`group-${group.key}`} className="pt-4 pb-1 text-[13px] font-semibold text-anchor lg:px-3">
+          <h3 id={`group-${group.key}`} className="px-3 pt-4 pb-1 text-[13px] font-semibold text-anchor">
             {group.label}
           </h3>
           <ul>

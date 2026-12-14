@@ -10,7 +10,7 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 // A date sent as text: "2026-12-11", or a full ISO date-time such as "2026-12-11T09:30:00Z".
 // Only text is accepted, so null, numbers and true/false can't turn into 1970-01-01,
 // and impossible dates such as 2026-02-30 are rejected instead of rolled over.
-const isoDate = z
+export const isoDate = z
   .union([z.iso.date(), z.iso.datetime({ offset: true })])
   .transform((value) => new Date(value));
 

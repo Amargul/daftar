@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { Types } from 'mongoose';
+import { EMAIL_KINDS, type EmailKind } from '../messages/email-kinds.js';
 
 export const APPLICATION_STATUSES = [
   'saved',
@@ -48,6 +49,20 @@ export class JobAnalysis {
 }
 export const JobAnalysisSchema = SchemaFactory.createForClass(JobAnalysis);
 
+/** One email the person says they sent. Only the kind and the date are kept, never the text. */
+@Schema({ _id: false })
+export class ContactLog {
+  @Prop({ type: String, required: true, enum: EMAIL_KINDS })
+  kind!: EmailKind;
+
+  @Prop({ type: Date, required: true })
+  sentAt!: Date;
+}
+export const ContactLogSchema = SchemaFactory.createForClass(ContactLog);
+
+/** How many contact entries are kept per application (the newest ones). */
+export const MAX_CONTACTS = 50;
+
 /** One job application, stored in the "applications" collection. */
 @Schema({ collection: 'applications', timestamps: true, versionKey: false })
 export class Application {
@@ -79,6 +94,11 @@ export class Application {
   // default: undefined keeps the field out of the database until an analysis is saved.
   @Prop({ type: JobAnalysisSchema, default: undefined })
   analysis?: JobAnalysis;
+
+  // The emails sent for this application, oldest first. default: undefined keeps the field
+  // out of the database until the first entry.
+  @Prop({ type: [ContactLogSchema], default: undefined })
+  contacts?: ContactLog[];
 }
 
 export const ApplicationSchema = SchemaFactory.createForClass(Application);

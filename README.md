@@ -53,6 +53,10 @@ It runs on your own machine or server. Your applications stay in your own databa
 - **AI match check you can explain.** Paste a job post and your skills. Gemini lists the must-have and
   nice-to-have skills; the score is computed in code ("6 of 6 must-haves, 1 of 3 nice-to-haves,
   13 of 15 points"), never guessed by the model.
+- **Email drafts that sound like you.** Follow-ups, thank-you notes, "is this role still open?" and replies
+  to HR, written from what Daftar knows about the application. Facts it does not have become visible blanks
+  such as `[your expected salary]`, never guesses. You edit, send from your own email, and tap "I sent it"
+  to log it and set the next reminder.
 - **Private by design.** The browser never talks to the API or the AI directly, the job post is never
   stored, and the AI key stays on the server.
 - **Designed, not themed.** Three colours, two typefaces, ruled lines instead of cards, motion that
@@ -110,7 +114,7 @@ flowchart LR
   B["Browser"] -->|"pages and form actions"| W["Next.js 16 web app<br/>Server Components, Server Actions"]
   W -->|"REST, server side only"| A["NestJS 12 API<br/>validation, scoring"]
   A --> M[("MongoDB")]
-  A -->|"match check"| G["Google Gemini"]
+  A -->|"match check, email drafts"| G["Google Gemini"]
 ```
 
 Decisions worth knowing:
@@ -165,7 +169,7 @@ it. No secrets are needed: CI uses its own MongoDB container and a fake AI clien
 - [x] Docker and CI
 - [x] AI match check with an explainable score
 - [x] Web app with a full design system
-- [ ] AI email drafts: replies to HR, follow-ups and thank-you notes, written as drafts you edit and send
+- [x] AI email drafts: replies to HR, follow-ups and thank-you notes, written as drafts you edit and send
 - [ ] Interview prep: likely questions from the role's skills, your stories, questions to ask, practice
 - [ ] A public demo with sample data
 

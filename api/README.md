@@ -16,6 +16,8 @@ NestJS 12 (TypeScript, ES modules) REST API for Daftar, the job application trac
 | `GET /applications/:id` | One application, or 404. Includes `analysis` when one was saved |
 | `PATCH /applications/:id` | Change any of the fields above; at least one is required. Send an optional field as `null` to clear it |
 | `DELETE /applications/:id` | Remove it. Answers 204, or 404 |
+| `POST /applications/:id/email-drafts` | Body: `kind` (`follow_up`, `thank_you`, `still_open`, `introduce`, `reply`), `message` (required for a reply, 20 to 6000 characters), optional `recipientName` and `points`. Answers 200 with `{ kind, subject, body, aiModel }`. Nothing is stored. Email addresses and phone numbers are removed before the text reaches the AI, and notes are never sent. Errors as for the analysis |
+| `POST /applications/:id/contacts` | "I sent it". Body: `kind`, `sentAt`, and `followUpAt` (a date sets the next follow-up, `null` clears it, leaving it out keeps it). Answers 201 with the application; its `contacts` keep the newest 50 entries (kind and date only, never the text) |
 | `POST /applications/:id/analysis` | Body: `jobDescription` (50 to 20000 characters) and `skills` (1 to 100 names). Answers 201 with the analysis and saves it on the application. Errors: 400 bad body, 404 unknown id, 409 already running, 422 no skills found or blocked text, 429 free-tier limit, 502 provider or bad answer, 503 no key or provider down, 504 timeout. Nothing is saved on error |
 
 Bad input answers 400 with one message per field. Unknown fields are rejected, so a typo is never silently ignored. Dates are text: `2026-12-11` or a full ISO date-time such as `2026-12-11T09:30:00+05:00`.

@@ -1,7 +1,8 @@
 // The facts as ruled rows. The job post link opens in a new tab without sending this page's address.
 import type { ReactNode } from 'react';
 import { Chip } from '@/components/ui/chip';
-import { formatDate, type FollowUpTone } from '@/lib/format';
+import { CONTACT_LABELS } from '@/lib/email';
+import { formatDate, formatShortDate, type FollowUpTone } from '@/lib/format';
 import type { Application } from '@/lib/types';
 
 /** "jobs.example.com/careers/123" shows as "jobs.example.com": the full link is in the href. */
@@ -23,6 +24,26 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const none = <span className="text-muted">Not set</span>;
+
+// The history shows the newest few emails; older ones are counted, not listed.
+const HISTORY_SHOWN = 3;
+
+/** The emails logged with "I sent it", newest first. */
+function History({ application }: { application: Application }) {
+  const contacts = [...(application.contacts ?? [])].reverse();
+  if (contacts.length === 0) return <span className="text-muted">No emails logged yet</span>;
+  const older = contacts.length - HISTORY_SHOWN;
+  return (
+    <ul className="flex flex-col gap-1">
+      {contacts.slice(0, HISTORY_SHOWN).map((contact, index) => (
+        <li key={`${contact.sentAt}-${index}`}>
+          {CONTACT_LABELS[contact.kind]}, <span className="tnum">{formatShortDate(contact.sentAt)}</span>
+        </li>
+      ))}
+      {older > 0 ? <li className="text-muted">and {older} earlier</li> : null}
+    </ul>
+  );
+}
 
 export function Facts({
   application,
@@ -65,6 +86,9 @@ export function Facts({
           ) : (
             none
           )}
+        </Row>
+        <Row label="History">
+          <History application={application} />
         </Row>
         <Row label="Notes">
           {application.notes ? <span className="whitespace-pre-line">{application.notes}</span> : none}

@@ -4,8 +4,9 @@ Next.js 16 (App Router, React 19, Tailwind CSS 4) front end for the API in `../a
 
 - `/` is the overview: today's chase, the stage bar and the register, with search (`/`), filters
   and the add drawer (`N`).
-- `/applications/<id>` is one application: the stage control, the AI match check, its facts, the
-  follow-up date and delete.
+- `/applications/<id>` is one application: the stage control, the AI match check, the email writer
+  (drafts you edit and send yourself, then log with "I sent it"), its facts and history, the follow-up
+  date and delete.
 - Loading skeletons, an empty register, a failed load and a designed 404 page are all handled.
 
 ## How it talks to the API

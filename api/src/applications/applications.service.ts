@@ -1,19 +1,10 @@
-import {
-  BadGatewayException,
-  ConflictException,
-  GatewayTimeoutException,
-  HttpException,
-  HttpStatus,
-  Inject,
-  Injectable,
-  NotFoundException,
-  ServiceUnavailableException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Types, type Model, type QueryFilter, type UpdateQuery } from 'mongoose';
-import { JOB_ANALYZER, JobAnalysisError, type AnalyzerOutput, type JobAnalyzer } from '../analysis/job-analyzer.js';
+import { aiErrorToHttp } from '../ai/ai-http.js';
+import { JOB_ANALYZER, type AnalyzerOutput, type JobAnalyzer } from '../analysis/job-analyzer.js';
 import { Application, type ApplicationRow } from './application.schema.js';
+import { toView, type ApplicationView } from './application.view.js';
 import type {
   AnalyzeApplication,
   CreateApplication,
@@ -21,8 +12,6 @@ import type {
   UpdateApplication,
 } from './applications.dto.js';
 
-/** What the API sends back: `id` instead of MongoDB's `_id`. */
-export type ApplicationView = Omit<ApplicationRow, '_id'> & { id: string };
 
 /** The analysis as the API returns it. */
 export type AnalysisView = {
@@ -33,45 +22,6 @@ export type AnalysisView = {
   aiModel: string;
 };
 
-function toView({ _id, ...rest }: ApplicationRow): ApplicationView {
-  return { id: _id.toString(), ...rest };
-}
-
-/**
- * Maps each analysis failure to one HTTP status and message.
- * This is the one place to read the status table. Messages never contain the key,
- * the provider's text, the job post or the skills.
- */
-function toHttpException(error: unknown): HttpException {
-  const code = error instanceof JobAnalysisError ? error.code : 'unexpected';
-  switch (code) {
-    case 'not_configured':
-      return new ServiceUnavailableException('AI analysis is not set up: add JOB_TRACKER_GEMINI_API_KEY to api/.env');
-    case 'rate_limited':
-      return new HttpException(
-        'The free-tier limit for AI analysis was reached, try again later',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    case 'provider_rejected':
-      return new BadGatewayException(
-        'The AI provider rejected the request. Check JOB_TRACKER_GEMINI_API_KEY and GEMINI_MODEL in api/.env',
-      );
-    case 'timeout':
-      return new GatewayTimeoutException('The AI analysis took too long, try again');
-    case 'unavailable':
-      return new ServiceUnavailableException('The AI service is unavailable right now, try again later');
-    case 'blocked':
-      return new UnprocessableEntityException('The AI provider blocked this text, so no analysis was made');
-    case 'no_skills':
-      return new UnprocessableEntityException(
-        'No required skills were found in this job description. Paste the full post.',
-      );
-    case 'bad_output':
-    case 'unexpected':
-    default:
-      return new BadGatewayException('AI returned an unexpected answer, try again');
-  }
-}
 
 @Injectable()
 export class ApplicationsService {
@@ -159,7 +109,7 @@ export class ApplicationsService {
       try {
         result = await this.analyzer.analyze(input);
       } catch (error) {
-        throw toHttpException(error);
+        throw aiErrorToHttp(error, 'analysis');
       }
 
       const analysis = { ...result, analyzedAt: new Date() };

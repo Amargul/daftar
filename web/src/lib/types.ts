@@ -27,6 +27,18 @@ export type Analysis = {
   aiModel: string;
 };
 
+// The emails Daftar drafts (the same list as the API's EMAIL_KINDS).
+export const EMAIL_KINDS = ['follow_up', 'thank_you', 'still_open', 'introduce', 'reply'] as const;
+export type EmailKind = (typeof EMAIL_KINDS)[number];
+
+/** An email the person logged as sent. Only the kind and the date are stored. */
+export type ContactLog = { kind: EmailKind; sentAt: string };
+
+/** A draft from POST /applications/:id/email-drafts. Never stored. */
+export type EmailDraft = { kind: EmailKind; subject: string; body: string; aiModel: string };
+
+export type DraftRequest = { kind: EmailKind; message?: string; recipientName?: string; points?: string };
+
 export type Application = {
   id: string;
   company: string;
@@ -38,6 +50,7 @@ export type Application = {
   followUpAt?: string; // ISO date-time
   notes?: string;
   analysis?: Analysis;
+  contacts?: ContactLog[];
   createdAt: string;
   updatedAt: string;
 };

@@ -25,7 +25,7 @@ export function RegisterRow({ application, index, now }: { application: Applicat
       <Link
         href={`/applications/${application.id}`}
         style={style}
-        className={`group grid animate-[row-in_280ms_var(--ease-out)_both] grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-4 py-4 transition-colors duration-150 ease-out [animation-delay:calc(var(--i)*24ms)] hover:bg-tint lg:items-center lg:gap-y-0 lg:px-3 lg:py-3.5 ${REGISTER_COLUMNS}`}
+        className={`group grid animate-[row-in_280ms_var(--ease-out)_both] grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-4 px-3 py-4 transition-colors duration-150 ease-out [animation-delay:calc(var(--i)*24ms)] hover:bg-tint lg:items-center lg:gap-y-0 lg:py-3.5 ${REGISTER_COLUMNS}`}
       >
         <div className="min-w-0">
           <p className="font-serif text-[22px] leading-tight wrap-break-word text-ink underline-offset-4 group-hover:underline">

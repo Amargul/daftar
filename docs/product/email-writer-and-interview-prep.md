@@ -1,6 +1,6 @@
 # Product spec: email writer and interview prep
 
-Status: step 9 (email writer) in build, step 10 (interview prep) next. December 2026.
+Status: step 9 (email writer) shipped 15 Dec 2026. Step 10 (interview prep) next.
 
 ## The problem
 
@@ -36,8 +36,9 @@ over a blank chat window.
 
 ## Feature 1: write an email (step 9)
 
-**Entry points.** The detail page title block ("Write an email"), and the Next block when a
-follow-up is due ("Write the follow-up"). The drawer opens with the most useful email already chosen.
+**Entry point.** The detail page title block. When a follow-up is due, the button becomes the
+screen's gold action, "Write the follow-up"; otherwise it is "Write an email". The drawer opens with
+the most useful email already chosen. (One entry point, so the page never offers the same action twice.)
 
 **Email kinds and when Daftar suggests them**
 

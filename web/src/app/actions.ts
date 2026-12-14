@@ -5,10 +5,19 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { parseSkills } from '@/lib/skills';
-import { isApplicationId, isStatus, type Analysis, type ApplicationInput } from '@/lib/types';
+import {
+  EMAIL_KINDS,
+  isApplicationId,
+  isStatus,
+  type Analysis,
+  type ApplicationInput,
+  type EmailDraft,
+  type EmailKind,
+} from '@/lib/types';
 
 export type FormState = { ok?: boolean; error?: string };
 export type AnalyzeState = { error?: string; analysis?: Analysis };
+export type DraftState = { error?: string; draft?: EmailDraft };
 
 function field(form: FormData, name: string): string {
   const value = form.get(name);
@@ -124,6 +133,56 @@ export async function setFollowUpAction(id: string, _prev: FormState, form: Form
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: 'Pick a date for the follow-up.' };
   try {
     await api.update(id, { followUpAt: date || null });
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  refresh(id);
+  return { ok: true };
+}
+
+function isEmailKind(value: string): value is EmailKind {
+  return (EMAIL_KINDS as readonly string[]).includes(value);
+}
+
+const DATE_INPUT = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Asks the API for a draft. Nothing is stored; the draft comes back to the drawer for editing. */
+export async function draftEmailAction(id: string, _prev: DraftState, form: FormData): Promise<DraftState> {
+  if (!isApplicationId(id)) return { error: 'Application not found' };
+  const kind = field(form, 'kind');
+  if (!isEmailKind(kind)) return { error: 'Choose what you need to send.' };
+  const message = kind === 'reply' ? field(form, 'message') : '';
+  const recipientName = field(form, 'recipientName');
+  const points = field(form, 'points');
+  if (kind === 'reply' && message.length < 20) return { error: 'Paste the whole message you are replying to.' };
+  if (message.length > 6000) return { error: 'The message is too long (6,000 characters at most).' };
+  if (recipientName.length > 60) return { error: 'The name is too long (60 characters at most).' };
+  if (points.length > 600) return { error: 'Keep "What to include" under 600 characters.' };
+  try {
+    const draft = await api.draftEmail(id, {
+      kind,
+      message: message || undefined,
+      recipientName: recipientName || undefined,
+      points: points || undefined,
+    });
+    return { draft };
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+}
+
+/** "I sent it": logs the email and sets the next follow-up, or clears it when no reminder is wanted. */
+export async function recordContactAction(id: string, _prev: FormState, form: FormData): Promise<FormState> {
+  if (!isApplicationId(id)) return { error: 'Application not found' };
+  const kind = field(form, 'kind');
+  const sentAt = field(form, 'sentAt');
+  const remind = form.get('remind') === 'on';
+  const followUpAt = field(form, 'followUpAt');
+  if (!isEmailKind(kind)) return { error: 'Something went wrong. Please try again.' };
+  if (!DATE_INPUT.test(sentAt)) return { error: 'Pick the day you sent it.' };
+  if (remind && !DATE_INPUT.test(followUpAt)) return { error: 'Pick a day for the reminder, or untick it.' };
+  try {
+    await api.recordContact(id, { kind, sentAt, followUpAt: remind ? followUpAt : null });
   } catch (error) {
     return { error: messageOf(error) };
   }

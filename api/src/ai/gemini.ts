@@ -4,7 +4,11 @@
 // This file and the feature adapters are the only places that touch the SDK.
 import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
-import { GoogleGenAI, ThinkingLevel, type GenerateContentConfig } from '@google/genai';
+import {
+  GoogleGenAI,
+  ThinkingLevel,
+  type GenerateContentConfig,
+} from '@google/genai';
 import type { Env } from '../config/env.js';
 import { AiError, type AiErrorCode } from './ai-error.js';
 
@@ -30,12 +34,17 @@ export type GenerateContentResponseLike = {
   candidates?: Array<{ finishReason?: string }>;
 };
 export type GenerateContentClient = {
-  models: { generateContent(req: unknown): Promise<GenerateContentResponseLike> };
+  models: {
+    generateContent(req: unknown): Promise<GenerateContentResponseLike>;
+  };
 };
 
 // Read a numeric "status" field from an unknown error (the SDK's ApiError has one).
 function statusOf(error: unknown): number | undefined {
-  const status = typeof error === 'object' && error !== null ? (error as { status?: unknown }).status : undefined;
+  const status =
+    typeof error === 'object' && error !== null
+      ? (error as { status?: unknown }).status
+      : undefined;
   return typeof status === 'number' ? status : undefined;
 }
 
@@ -44,14 +53,20 @@ function statusOf(error: unknown): number | undefined {
  * Checked by shape (name and status), so this file does not need the SDK's error classes.
  */
 export function toAiError(error: unknown): AiError {
-  const name = typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : undefined;
+  const name =
+    typeof error === 'object' && error !== null
+      ? (error as { name?: unknown }).name
+      : undefined;
   // The SDK's timeout (httpOptions.timeout) aborts the request, so it shows up as AbortError.
-  if (name === 'TimeoutError' || name === 'AbortError') return new AiError('timeout');
+  if (name === 'TimeoutError' || name === 'AbortError')
+    return new AiError('timeout');
 
   const status = statusOf(error);
   if (status === undefined) {
     // fetch() reports network failures (no connection, DNS) as a TypeError with no status.
-    return new AiError(error instanceof TypeError ? 'unavailable' : 'unexpected');
+    return new AiError(
+      error instanceof TypeError ? 'unavailable' : 'unexpected',
+    );
   }
   return new AiError(codeForStatus(status));
 }
@@ -79,7 +94,10 @@ export type JsonRequest = {
  * Sends one request and returns the parsed JSON (still unchecked: the caller validates its shape).
  * Throws an AiError for every failure. Logs the reason and status only, never the prompt or the key.
  */
-export async function generateJson(client: GenerateContentClient, request: JsonRequest): Promise<unknown> {
+export async function generateJson(
+  client: GenerateContentClient,
+  request: JsonRequest,
+): Promise<unknown> {
   const config: GenerateContentConfig = {
     systemInstruction: request.systemInstruction,
     responseMimeType: 'application/json',
@@ -96,7 +114,11 @@ export async function generateJson(client: GenerateContentClient, request: JsonR
 
   let response: GenerateContentResponseLike;
   try {
-    response = await client.models.generateContent({ model: request.model, contents: request.contents, config });
+    response = await client.models.generateContent({
+      model: request.model,
+      contents: request.contents,
+      config,
+    });
   } catch (error) {
     const aiError = toAiError(error);
     logger.warn(
@@ -107,7 +129,10 @@ export async function generateJson(client: GenerateContentClient, request: JsonR
 
   // A content block shows up as a finish reason with no text, so check it before reading the text.
   const finishReason = response.candidates?.[0]?.finishReason ?? '';
-  if (response.promptFeedback?.blockReason || BLOCKED_FINISH_REASONS.has(finishReason)) {
+  if (
+    response.promptFeedback?.blockReason ||
+    BLOCKED_FINISH_REASONS.has(finishReason)
+  ) {
     throw new AiError('blocked');
   }
   if (finishReason === 'MAX_TOKENS') throw new AiError('bad_output');
@@ -125,7 +150,9 @@ export async function generateJson(client: GenerateContentClient, request: JsonR
  * The Gemini client from the environment, or null when no key is set (the feature then answers 503
  * and no request is sent). Creating the client makes no network call.
  */
-export function createGeminiClient(config: ConfigService<Env, true>): GenerateContentClient | null {
+export function createGeminiClient(
+  config: ConfigService<Env, true>,
+): GenerateContentClient | null {
   const apiKey = config.get('JOB_TRACKER_GEMINI_API_KEY', { infer: true });
   if (!apiKey) return null;
   // Both settings are passed explicitly, so variables such as GOOGLE_API_KEY or

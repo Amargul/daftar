@@ -7,6 +7,7 @@ import { AppService } from './app.service.js';
 import { ApplicationsModule } from './applications/applications.module.js';
 import { envSchema, type Env } from './config/env.js';
 import { HealthController } from './health/health.controller.js';
+import { MessagesModule } from './messages/messages.module.js';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { HealthController } from './health/health.controller.js';
       }),
     }),
     ApplicationsModule,
+    MessagesModule,
   ],
   controllers: [AppController, HealthController],
   providers: [

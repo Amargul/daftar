@@ -1,6 +1,6 @@
 // Talks to the Daftar API. Used on the server only (Server Components and
 // Server Actions), so the browser never calls the API directly and API_URL stays private.
-import type { Analysis, Application, ApplicationInput, ApplicationList, Status } from './types';
+import type { Analysis, Application, ApplicationInput, ApplicationList, DraftRequest, EmailDraft, EmailKind, Status } from './types';
 import { isApplicationId } from './types';
 
 const API_URL = (process.env.API_URL ?? 'http://127.0.0.1:3000').replace(/\/+$/, '');
@@ -78,4 +78,9 @@ export const api = {
   remove: (id: string) => request<void>(idPath(id), { method: 'DELETE' }),
   analyze: (id: string, input: { jobDescription: string; skills: string[] }) =>
     request<Analysis>(`${idPath(id)}/analysis`, { method: 'POST', body: JSON.stringify(input) }),
+  draftEmail: (id: string, input: DraftRequest) =>
+    request<EmailDraft>(`${idPath(id)}/email-drafts`, { method: 'POST', body: JSON.stringify(input) }),
+  /** "I sent it": logs the email and sets (a date), clears (null) or keeps (undefined) the next follow-up. */
+  recordContact: (id: string, input: { kind: EmailKind; sentAt: string; followUpAt?: string | null }) =>
+    request<Application>(`${idPath(id)}/contacts`, { method: 'POST', body: JSON.stringify(input) }),
 };

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ApplicationFormDrawer } from '@/components/applications/application-form-drawer';
+import { EmailDrawer } from '@/components/email/email-drawer';
 import { Facts } from '@/components/detail/facts';
 import { ManageGroup } from '@/components/detail/manage-group';
 import { MatchSection } from '@/components/detail/match-section';
@@ -10,6 +11,7 @@ import { StageControl } from '@/components/detail/stage-control';
 import { SiteHeader } from '@/components/site-header';
 import { buttonClasses } from '@/components/ui/button';
 import { api, ApiError } from '@/lib/api';
+import { isFollowUpDue, suggestEmail } from '@/lib/email';
 import { followUpStatus, formatDate } from '@/lib/format';
 import { isOpen } from '@/lib/pipeline';
 import { isApplicationId, type Application } from '@/lib/types';
@@ -68,8 +70,13 @@ export default async function ApplicationPage({ params }: RouteParams) {
     );
   }
 
+  const now = new Date();
   const followUp =
-    application.followUpAt && isOpen(application.status) ? followUpStatus(application.followUpAt, new Date()) : null;
+    application.followUpAt && isOpen(application.status) ? followUpStatus(application.followUpAt, now) : null;
+  // The gold action is the next best step for this application: the follow-up when it is due,
+  // otherwise the match check when there is none yet. At most one gold button.
+  const followUpDue = isFollowUpDue(application, now);
+  const matchCheckFirst = !application.analysis;
   const subtitle = [
     application.location ? `${application.location}.` : null,
     application.appliedAt ? `Applied ${formatDate(application.appliedAt)}.` : null,
@@ -104,9 +111,12 @@ export default async function ApplicationPage({ params }: RouteParams) {
           </div>
           <div className="flex flex-wrap gap-3">
             <ApplicationFormDrawer mode="edit" application={application} />
-            <Link href="#run-check" className={buttonClasses('gold')}>
-              Run match check
-            </Link>
+            <EmailDrawer application={application} suggested={suggestEmail(application, now)} primary={followUpDue} />
+            {matchCheckFirst ? (
+              <Link href="#run-check" className={buttonClasses(followUpDue ? 'outline' : 'gold')}>
+                Run match check
+              </Link>
+            ) : null}
           </div>
         </div>
 
