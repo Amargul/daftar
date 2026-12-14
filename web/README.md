@@ -7,6 +7,9 @@ Next.js 16 (App Router, React 19, Tailwind CSS 4) front end for the API in `../a
 - `/applications/<id>` is one application: the stage control, the AI match check, the email writer
   (drafts you edit and send yourself, then log with "I sent it"), its facts and history, the follow-up
   date and delete.
+- `/applications/<id>/interview` is interview prep: the interview dates, likely questions with how to
+  answer them, answer practice with feedback, the skills to brush up on, questions to ask, a checklist,
+  and three STAR stories kept in this browser only.
 - Loading skeletons, an empty register, a failed load and a designed 404 page are all handled.
 
 ## How it talks to the API
@@ -37,6 +40,8 @@ The repo-root `docker-compose.yml` runs it next to the API with `API_URL=http://
 - `src/components/overview/` the question headline, chase band, stage bar, search, tabs and register
 - `src/components/detail/` the stage control, match block and check form, facts, follow-up and delete
 - `src/components/applications/` the add and edit drawer form
+- `src/components/email/` the email writer drawer
+- `src/components/interview/` the prep page: rounds, questions and practice, brush up, stories, checklist
 - `src/components/ui/` shared pieces: button, chip, field, drawer
 - `src/components/brand/` the Ledger D logo
 - `src/lib/` API client, types and helpers (with tests)

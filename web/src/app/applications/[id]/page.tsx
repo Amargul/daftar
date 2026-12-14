@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, unstable_rethrow } from 'next/navigation';
 import { ApplicationFormDrawer } from '@/components/applications/application-form-drawer';
 import { EmailDrawer } from '@/components/email/email-drawer';
 import { Facts } from '@/components/detail/facts';
@@ -51,6 +51,7 @@ export default async function ApplicationPage({ params }: RouteParams) {
   try {
     application = await api.get(id);
   } catch (error) {
+    unstable_rethrow(error); // Next's own signals (a cancelled prerender) are not a failed load
     if (error instanceof ApiError && error.status === 404) notFound();
     return (
       <>
@@ -74,8 +75,10 @@ export default async function ApplicationPage({ params }: RouteParams) {
   const followUp =
     application.followUpAt && isOpen(application.status) ? followUpStatus(application.followUpAt, now) : null;
   // The gold action is the next best step for this application: the follow-up when it is due,
-  // otherwise the match check when there is none yet. At most one gold button.
+  // otherwise interview prep while interviewing, otherwise the match check when there is none yet.
+  // At most one gold button.
   const followUpDue = isFollowUpDue(application, now);
+  const interviewing = application.status === 'interviewing';
   const matchCheckFirst = !application.analysis;
   const subtitle = [
     application.location ? `${application.location}.` : null,
@@ -109,11 +112,16 @@ export default async function ApplicationPage({ params }: RouteParams) {
             <p className="mt-4 font-serif text-[22px] leading-snug">{application.role}</p>
             {subtitle ? <p className="mt-2 text-[15px] text-muted">{subtitle}</p> : null}
           </div>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-3 lg:shrink-0">
             <ApplicationFormDrawer mode="edit" application={application} />
             <EmailDrawer application={application} suggested={suggestEmail(application, now)} primary={followUpDue} />
+            {interviewing ? (
+              <Link href={`/applications/${application.id}/interview`} className={buttonClasses(followUpDue ? 'outline' : 'gold')}>
+                Prepare for the interview
+              </Link>
+            ) : null}
             {matchCheckFirst ? (
-              <Link href="#run-check" className={buttonClasses(followUpDue ? 'outline' : 'gold')}>
+              <Link href="#run-check" className={buttonClasses(followUpDue || interviewing ? 'outline' : 'gold')}>
                 Run match check
               </Link>
             ) : null}
@@ -135,7 +143,7 @@ export default async function ApplicationPage({ params }: RouteParams) {
           </div>
 
           <aside aria-label="Facts and actions" className="flex min-w-0 flex-col gap-12">
-            <Facts application={application} followUp={followUp} />
+            <Facts application={application} followUp={followUp} now={now} />
             <NextBlock application={application} followUp={followUp} />
             <ManageGroup application={application} />
           </aside>

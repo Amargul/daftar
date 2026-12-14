@@ -14,10 +14,12 @@ NestJS 12 (TypeScript, ES modules) REST API for Daftar, the job application trac
 | `POST /applications` | Add an application. Required: `company`, `role`. Optional: `status` (`saved`, `applied`, `interviewing`, `offer`, `rejected`, `withdrawn`; default `applied`), `jobUrl`, `location`, `appliedAt`, `followUpAt`, `notes`. Answers 201 |
 | `GET /applications?status=&limit=&cursor=` | Newest first, 20 per page by default (max 100). Answers `{ items, nextCursor }`; pass `nextCursor` as `cursor` for the next page |
 | `GET /applications/:id` | One application, or 404. Includes `analysis` when one was saved |
-| `PATCH /applications/:id` | Change any of the fields above; at least one is required. Send an optional field as `null` to clear it |
+| `PATCH /applications/:id` | Change any of the fields above; at least one is required. Send an optional field as `null` to clear it. Also takes `interviews` (up to 20 rounds of `{ scheduledAt, kind, withWhom? }`; `scheduledAt` is the wall-clock time as ISO, `11:00` sent as `...T11:00:00Z`) and `prepChecklist` (the ticked checklist keys) |
 | `DELETE /applications/:id` | Remove it. Answers 204, or 404 |
 | `POST /applications/:id/email-drafts` | Body: `kind` (`follow_up`, `thank_you`, `still_open`, `introduce`, `reply`), `message` (required for a reply, 20 to 6000 characters), optional `recipientName` and `points`. Answers 200 with `{ kind, subject, body, aiModel }`. Nothing is stored. Email addresses and phone numbers are removed before the text reaches the AI, and notes are never sent. Errors as for the analysis |
 | `POST /applications/:id/contacts` | "I sent it". Body: `kind`, `sentAt`, and `followUpAt` (a date sets the next follow-up, `null` clears it, leaving it out keeps it). Answers 201 with the application; its `contacts` keep the newest 50 entries (kind and date only, never the text) |
+| `POST /applications/:id/interview-prep` | Body: optional `kind` (`hr`, `technical`, `final`, `other`; default: the next interview's type, else `technical`). Writes 8 likely questions (with what each one checks and how to answer), up to 5 skills to brush up on (the match check's gaps) and 3 questions to ask. Answers 201 and saves it as `interviewPrep`. Notes are never sent. Errors as for the analysis |
+| `POST /applications/:id/interview-practice` | Body: `question` (5 to 300 characters) and `answer` (20 to 4000). Answers 200 with `{ strengths, missing, betterAnswer, aiModel }`. Nothing is stored; email addresses and phone numbers are removed first. Errors as for the analysis |
 | `POST /applications/:id/analysis` | Body: `jobDescription` (50 to 20000 characters) and `skills` (1 to 100 names). Answers 201 with the analysis and saves it on the application. Errors: 400 bad body, 404 unknown id, 409 already running, 422 no skills found or blocked text, 429 free-tier limit, 502 provider or bad answer, 503 no key or provider down, 504 timeout. Nothing is saved on error |
 
 Bad input answers 400 with one message per field. Unknown fields are rejected, so a typo is never silently ignored. Dates are text: `2026-12-11` or a full ISO date-time such as `2026-12-11T09:30:00+05:00`.
@@ -48,4 +50,8 @@ The API has no login yet, so it listens on this computer only (`HOST=127.0.0.1`)
 - `src/config/env.ts`: the environment variables, checked at startup
 - `src/health/`: the `/health` endpoint
 - `src/applications/`: job applications (database schema, request rules, service, routes)
+- `src/ai/`: the shared Gemini call (`generateJson`) and how AI errors become HTTP answers
+- `src/analysis/`: the match check
+- `src/messages/`: email drafts and the "I sent it" log
+- `src/interviews/`: interview prep and answer practice
 - `test/`: end-to-end tests. The applications tests use a throwaway database that is dropped afterwards.

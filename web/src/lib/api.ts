@@ -1,6 +1,21 @@
 // Talks to the Daftar API. Used on the server only (Server Components and
 // Server Actions), so the browser never calls the API directly and API_URL stays private.
-import type { Analysis, Application, ApplicationInput, ApplicationList, DraftRequest, EmailDraft, EmailKind, Status } from './types';
+import { unstable_rethrow } from 'next/navigation';
+import type {
+  Analysis,
+  Application,
+  ApplicationInput,
+  ApplicationList,
+  ChecklistKey,
+  DraftRequest,
+  EmailDraft,
+  EmailKind,
+  InterviewKind,
+  InterviewPrep,
+  InterviewRound,
+  PracticeFeedback,
+  Status,
+} from './types';
 import { isApplicationId } from './types';
 
 const API_URL = (process.env.API_URL ?? 'http://127.0.0.1:3000').replace(/\/+$/, '');
@@ -25,6 +40,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       headers: { 'content-type': 'application/json', ...init.headers },
     });
   } catch (error) {
+    // Next cancels fetches when it stops a prerender early: that is not a dead API, so hand it back to Next.
+    unstable_rethrow(error);
     // The address goes to the server log only. The visitor gets a plain message without it.
     console.error(`Could not reach the API at ${API_URL}${path}`, error);
     throw new ApiError(503, "The API did not answer. Check that it is running, then try again.");
@@ -78,6 +95,13 @@ export const api = {
   remove: (id: string) => request<void>(idPath(id), { method: 'DELETE' }),
   analyze: (id: string, input: { jobDescription: string; skills: string[] }) =>
     request<Analysis>(`${idPath(id)}/analysis`, { method: 'POST', body: JSON.stringify(input) }),
+  /** Sets the interview rounds and/or the ticked checklist items (null clears). */
+  updateInterviewData: (id: string, data: { interviews?: InterviewRound[] | null; prepChecklist?: ChecklistKey[] | null }) =>
+    request<Application>(idPath(id), { method: 'PATCH', body: JSON.stringify(data) }),
+  prepareInterview: (id: string, input: { kind?: InterviewKind }) =>
+    request<InterviewPrep>(`${idPath(id)}/interview-prep`, { method: 'POST', body: JSON.stringify(input) }),
+  practiceInterview: (id: string, input: { question: string; answer: string }) =>
+    request<PracticeFeedback>(`${idPath(id)}/interview-practice`, { method: 'POST', body: JSON.stringify(input) }),
   draftEmail: (id: string, input: DraftRequest) =>
     request<EmailDraft>(`${idPath(id)}/email-drafts`, { method: 'POST', body: JSON.stringify(input) }),
   /** "I sent it": logs the email and sets (a date), clears (null) or keeps (undefined) the next follow-up. */

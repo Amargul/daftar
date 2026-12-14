@@ -2,7 +2,9 @@
 import type { ReactNode } from 'react';
 import { Chip } from '@/components/ui/chip';
 import { CONTACT_LABELS } from '@/lib/email';
+import Link from 'next/link';
 import { formatDate, formatShortDate, type FollowUpTone } from '@/lib/format';
+import { INTERVIEW_KIND_LABELS, interviewWhen, nextRound } from '@/lib/interview';
 import type { Application } from '@/lib/types';
 
 /** "jobs.example.com/careers/123" shows as "jobs.example.com": the full link is in the href. */
@@ -45,12 +47,40 @@ function History({ application }: { application: Application }) {
   );
 }
 
+const linkClasses = 'font-medium text-anchor underline underline-offset-4 decoration-rule-strong hover:decoration-anchor';
+
+/** The next interview and a way into the prep page. */
+function Interview({ application, now }: { application: Application; now: Date }) {
+  const next = nextRound(application, now);
+  const href = `/applications/${application.id}/interview`;
+  return (
+    <span className="flex flex-col items-start gap-1">
+      {next ? (
+        <>
+          <span className="tnum">{interviewWhen(next.scheduledAt, now)}</span>
+          <span className="text-[14px] text-muted">
+            {INTERVIEW_KIND_LABELS[next.kind]}
+            {next.withWhom ? `, with ${next.withWhom}` : ''}
+          </span>
+        </>
+      ) : (
+        <span className="text-muted">None booked</span>
+      )}
+      <Link href={href} className={`mt-1 ${linkClasses}`}>
+        {next ? 'Open interview prep' : 'Add an interview'}
+      </Link>
+    </span>
+  );
+}
+
 export function Facts({
   application,
   followUp,
+  now,
 }: {
   application: Application;
   followUp: { label: string; tone: FollowUpTone } | null;
+  now: Date;
 }) {
   return (
     <section aria-labelledby="facts-title">
@@ -72,13 +102,16 @@ export function Facts({
             none
           )}
         </Row>
+        <Row label="Interview">
+          <Interview application={application} now={now} />
+        </Row>
         <Row label="Job post">
           {application.jobUrl ? (
             <a
               href={application.jobUrl}
               target="_blank"
               rel="noreferrer"
-              className="font-medium text-anchor underline underline-offset-4 decoration-rule-strong hover:decoration-anchor"
+              className={linkClasses}
             >
               {linkLabel(application.jobUrl)}
               <span className="sr-only"> (opens in a new tab)</span>

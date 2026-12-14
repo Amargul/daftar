@@ -6,18 +6,27 @@ import { redirect } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { parseSkills } from '@/lib/skills';
 import {
+  CHECKLIST_KEYS,
   EMAIL_KINDS,
+  INTERVIEW_KINDS,
   isApplicationId,
   isStatus,
   type Analysis,
   type ApplicationInput,
   type EmailDraft,
+  type ChecklistKey,
   type EmailKind,
+  type InterviewKind,
+  type InterviewPrep,
+  type InterviewRound,
+  type PracticeFeedback,
 } from '@/lib/types';
 
 export type FormState = { ok?: boolean; error?: string };
 export type AnalyzeState = { error?: string; analysis?: Analysis };
 export type DraftState = { error?: string; draft?: EmailDraft };
+export type PrepState = { error?: string; prep?: InterviewPrep };
+export type PracticeState = { error?: string; feedback?: PracticeFeedback; question?: string };
 
 function field(form: FormData, name: string): string {
   const value = form.get(name);
@@ -188,4 +197,68 @@ export async function recordContactAction(id: string, _prev: FormState, form: Fo
   }
   refresh(id);
   return { ok: true };
+}
+
+const isInterviewKind = (value: string): value is InterviewKind => (INTERVIEW_KINDS as readonly string[]).includes(value);
+
+/** Saves the whole list of interview rounds (the page sends it after each add or remove). */
+export async function saveInterviewsAction(id: string, rounds: InterviewRound[]): Promise<FormState> {
+  if (!isApplicationId(id)) return { error: 'Application not found' };
+  const clean = rounds.slice(0, 20).map((round) => ({
+    scheduledAt: round.scheduledAt,
+    kind: round.kind,
+    withWhom: round.withWhom?.trim() ? round.withWhom.trim().slice(0, 80) : undefined,
+  }));
+  if (clean.some((r) => !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/.test(r.scheduledAt) || !isInterviewKind(r.kind))) {
+    return { error: 'Pick a date, a time and a type for the interview.' };
+  }
+  try {
+    await api.updateInterviewData(id, { interviews: clean.length ? clean : null });
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  refresh(id);
+  revalidatePath(`/applications/${id}/interview`);
+  return { ok: true };
+}
+
+/** Saves the ticked checklist items. */
+export async function saveChecklistAction(id: string, keys: ChecklistKey[]): Promise<FormState> {
+  if (!isApplicationId(id)) return { error: 'Application not found' };
+  const clean = keys.filter((k) => (CHECKLIST_KEYS as readonly string[]).includes(k));
+  try {
+    await api.updateInterviewData(id, { prepChecklist: clean.length ? clean : null });
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  revalidatePath(`/applications/${id}/interview`);
+  return { ok: true };
+}
+
+/** Writes and saves the likely questions, brush-up list and questions to ask. */
+export async function prepareInterviewAction(id: string, _prev: PrepState, form: FormData): Promise<PrepState> {
+  if (!isApplicationId(id)) return { error: 'Application not found' };
+  const kind = field(form, 'kind');
+  try {
+    const prep = await api.prepareInterview(id, isInterviewKind(kind) ? { kind } : {});
+    revalidatePath(`/applications/${id}/interview`);
+    return { prep };
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+}
+
+/** Reviews one practice answer. Nothing is stored. */
+export async function practiceAnswerAction(id: string, _prev: PracticeState, form: FormData): Promise<PracticeState> {
+  if (!isApplicationId(id)) return { error: 'Application not found' };
+  const question = field(form, 'question');
+  const answer = field(form, 'answer');
+  if (question.length < 5) return { error: 'Pick a question first.' };
+  if (answer.length < 20) return { error: 'Write a little more (at least 20 characters).', question };
+  if (answer.length > 4000) return { error: 'Keep the answer under 4,000 characters.', question };
+  try {
+    return { feedback: await api.practiceInterview(id, { question, answer }), question };
+  } catch (error) {
+    return { error: messageOf(error), question };
+  }
 }

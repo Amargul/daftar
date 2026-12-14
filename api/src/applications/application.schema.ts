@@ -1,5 +1,13 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { Types } from 'mongoose';
+import {
+  CHECKLIST_KEYS,
+  INTERVIEW_KINDS,
+  QUESTION_CATEGORIES,
+  type ChecklistKey,
+  type InterviewKind,
+  type QuestionCategory,
+} from '../interviews/interview-kinds.js';
 import { EMAIL_KINDS, type EmailKind } from '../messages/email-kinds.js';
 
 export const APPLICATION_STATUSES = [
@@ -60,6 +68,77 @@ export class ContactLog {
 }
 export const ContactLogSchema = SchemaFactory.createForClass(ContactLog);
 
+/**
+ * One interview round. scheduledAt is the wall-clock time the person typed, stored as if it were UTC
+ * (11:00 is saved as 11:00Z), so it always shows as 11:00 whatever time zone the server runs in.
+ */
+@Schema({ _id: false })
+export class InterviewRound {
+  @Prop({ type: Date, required: true })
+  scheduledAt!: Date;
+
+  @Prop({ type: String, required: true, enum: INTERVIEW_KINDS })
+  kind!: InterviewKind;
+
+  @Prop({ type: String, trim: true, maxlength: 80 })
+  withWhom?: string;
+}
+export const InterviewRoundSchema = SchemaFactory.createForClass(InterviewRound);
+
+@Schema({ _id: false })
+export class InterviewQuestion {
+  @Prop({ type: String, required: true, maxlength: 300 })
+  question!: string;
+
+  @Prop({ type: String, required: true, enum: QUESTION_CATEGORIES })
+  category!: QuestionCategory;
+
+  // What the interviewer is checking with this question.
+  @Prop({ type: String, required: true, maxlength: 300 })
+  checking!: string;
+
+  // How to answer, with blanks such as [your example] instead of invented facts.
+  @Prop({ type: String, required: true, maxlength: 800 })
+  outline!: string;
+}
+export const InterviewQuestionSchema = SchemaFactory.createForClass(InterviewQuestion);
+
+@Schema({ _id: false })
+export class BrushUpItem {
+  @Prop({ type: String, required: true, maxlength: 60 })
+  skill!: string;
+
+  @Prop({ type: String, required: true, maxlength: 300 })
+  why!: string;
+
+  @Prop({ type: String, required: true, maxlength: 300 })
+  tip!: string;
+}
+export const BrushUpItemSchema = SchemaFactory.createForClass(BrushUpItem);
+
+/** The saved interview prep: likely questions, skills to brush up, and questions to ask. */
+@Schema({ _id: false })
+export class InterviewPrep {
+  @Prop({ type: String, required: true, enum: INTERVIEW_KINDS })
+  kind!: InterviewKind;
+
+  @Prop({ type: [InterviewQuestionSchema], default: [] })
+  questions!: InterviewQuestion[];
+
+  @Prop({ type: [BrushUpItemSchema], default: [] })
+  brushUp!: BrushUpItem[];
+
+  @Prop({ type: [String], default: [] })
+  askThem!: string[];
+
+  @Prop({ type: Date, required: true })
+  generatedAt!: Date;
+
+  @Prop({ type: String, required: true })
+  aiModel!: string;
+}
+export const InterviewPrepSchema = SchemaFactory.createForClass(InterviewPrep);
+
 /** How many contact entries are kept per application (the newest ones). */
 export const MAX_CONTACTS = 50;
 
@@ -99,6 +178,16 @@ export class Application {
   // out of the database until the first entry.
   @Prop({ type: [ContactLogSchema], default: undefined })
   contacts?: ContactLog[];
+
+  @Prop({ type: [InterviewRoundSchema], default: undefined })
+  interviews?: InterviewRound[];
+
+  @Prop({ type: InterviewPrepSchema, default: undefined })
+  interviewPrep?: InterviewPrep;
+
+  // The ticked items of the prep checklist.
+  @Prop({ type: [{ type: String, enum: CHECKLIST_KEYS }], default: undefined })
+  prepChecklist?: ChecklistKey[];
 }
 
 export const ApplicationSchema = SchemaFactory.createForClass(Application);

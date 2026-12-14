@@ -1,12 +1,13 @@
-// The emerald band: who to chase today (numbered, overdue first) and what comes up this week.
+// The emerald band: who to chase today (numbered, overdue first) and what comes up this week
+// (interviews and follow-ups; an interview row opens its prep page).
 // Rows are whole links, so the whole line is one target on touch screens.
 import Link from 'next/link';
 import { Chip } from '@/components/ui/chip';
 import { formatShortDate } from '@/lib/format';
-import type { DueItem } from '@/lib/overview';
+import type { ComingItem, DueItem } from '@/lib/overview';
 import { STATUS_LABELS } from '@/lib/types';
 
-export function ChaseToday({ chase, coming }: { chase: DueItem[]; coming: DueItem[] }) {
+export function ChaseToday({ chase, coming }: { chase: DueItem[]; coming: ComingItem[] }) {
   return (
     <section aria-labelledby="chase-heading" className="on-anchor mt-12 bg-anchor text-on-anchor">
       <div className="mx-auto grid w-full max-w-300 gap-12 px-5 py-12 md:px-8 lg:grid-cols-12 lg:gap-x-12">
@@ -37,13 +38,19 @@ export function ChaseToday({ chase, coming }: { chase: DueItem[]; coming: DueIte
           ) : (
             <ul className="mt-6 border-b border-on-anchor-rule">
               {coming.map((item) => (
-                <li key={item.application.id} className="border-t border-on-anchor-rule">
+                <li key={item.key} className="border-t border-on-anchor-rule">
                   <Link
-                    href={`/applications/${item.application.id}`}
+                    href={
+                      item.kind === 'interview'
+                        ? `/applications/${item.application.id}/interview`
+                        : `/applications/${item.application.id}`
+                    }
                     className="flex items-baseline justify-between gap-4 py-4 hover:underline underline-offset-4"
                   >
                     <span className="font-serif text-[20px] leading-tight">{item.application.company}</span>
-                    <span className="shrink-0 text-[14px] text-on-anchor-muted">{item.label}</span>
+                    <span className={`shrink-0 text-right text-[14px] tnum ${item.kind === 'interview' ? 'text-on-anchor' : 'text-on-anchor-muted'}`}>
+                      {item.label}
+                    </span>
                   </Link>
                 </li>
               ))}

@@ -39,6 +39,33 @@ export type EmailDraft = { kind: EmailKind; subject: string; body: string; aiMod
 
 export type DraftRequest = { kind: EmailKind; message?: string; recipientName?: string; points?: string };
 
+// Interview types and prep (the same lists as the API's interview-kinds.ts).
+export const INTERVIEW_KINDS = ['hr', 'technical', 'final', 'other'] as const;
+export type InterviewKind = (typeof INTERVIEW_KINDS)[number];
+export const CHECKLIST_KEYS = ['research-company', 'find-interviewer', 'prepare-stories', 'review-gaps', 'questions-ready', 'test-setup', 'cv-open'] as const;
+export type ChecklistKey = (typeof CHECKLIST_KEYS)[number];
+
+/** One interview round. scheduledAt is wall-clock time stored as UTC: "11:00Z" means 11:00 where you are. */
+export type InterviewRound = { scheduledAt: string; kind: InterviewKind; withWhom?: string };
+
+export type InterviewQuestion = {
+  question: string;
+  category: 'technical' | 'behavioural' | 'role' | 'company';
+  checking: string;
+  outline: string;
+};
+
+export type InterviewPrep = {
+  kind: InterviewKind;
+  questions: InterviewQuestion[];
+  brushUp: Array<{ skill: string; why: string; tip: string }>;
+  askThem: string[];
+  generatedAt: string;
+  aiModel: string;
+};
+
+export type PracticeFeedback = { strengths: string[]; missing: string[]; betterAnswer: string; aiModel: string };
+
 export type Application = {
   id: string;
   company: string;
@@ -51,6 +78,9 @@ export type Application = {
   notes?: string;
   analysis?: Analysis;
   contacts?: ContactLog[];
+  interviews?: InterviewRound[];
+  interviewPrep?: InterviewPrep;
+  prepChecklist?: ChecklistKey[];
   createdAt: string;
   updatedAt: string;
 };

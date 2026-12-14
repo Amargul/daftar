@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { normalize } from '../analysis/score-analysis.js';
+import { CHECKLIST_KEYS, INTERVIEW_KINDS } from '../interviews/interview-kinds.js';
 import { APPLICATION_STATUSES } from './application.schema.js';
 
 /** A MongoDB id: 24 hexadecimal characters. */
@@ -13,6 +14,13 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 export const isoDate = z
   .union([z.iso.date(), z.iso.datetime({ offset: true })])
   .transform((value) => new Date(value));
+
+// One interview round. The time is wall-clock time sent as UTC (see InterviewRound in the schema).
+const interviewRound = z.strictObject({
+  scheduledAt: z.iso.datetime({ offset: true }).transform((value) => new Date(value)),
+  kind: z.enum(INTERVIEW_KINDS),
+  withWhom: z.string().trim().min(1).max(80).optional(),
+});
 
 // The rules for each field, shared by create and update.
 const fields = {
@@ -51,6 +59,14 @@ export const updateApplicationSchema = z
     appliedAt: fields.appliedAt.nullable(),
     followUpAt: fields.followUpAt.nullable(),
     notes: fields.notes.nullable(),
+    // The whole list is sent each time (at most 20 rounds); null clears it.
+    interviews: z.array(interviewRound).max(20).nullable(),
+    // The ticked checklist items, without repeats; null clears them.
+    prepChecklist: z
+      .array(z.enum(CHECKLIST_KEYS))
+      .max(CHECKLIST_KEYS.length)
+      .transform((keys) => [...new Set(keys)])
+      .nullable(),
   })
   .partial()
   .refine((changes) => Object.keys(changes).length > 0, 'Nothing to update');

@@ -93,8 +93,15 @@ Every other tone is a mix of these three (`color-mix(in oklab, ...)`), so no fou
   and match sit on top, with the other values as labelled pairs: four across on tablets, two on phones.
 - **Stage bar:** each stage owns a segment with its label under it. Segments grow by their share of
   applications and wrap as whole units on phones. An empty stage keeps its place as a hairline.
-- **Detail:** title block (company, role, facts line, Edit and the gold "Run match check"), the stage
-  control, then 8 + 4 columns: the match block and check form on the left; Facts, Next and Delete on the right.
+- **Detail:** title block (company, role, facts line, Edit, Write an email, and one gold action), the
+  stage control, then 8 + 4 columns: the match block and check form on the left; Facts, Next and Delete
+  on the right. The gold action is the next best step, in this order: "Write the follow-up" when a
+  follow-up is due, "Prepare for the interview" while interviewing, "Run match check" when there is none.
+  From 1024px the buttons never shrink, so they stay on one line.
+- **Interview prep:** the headline names the next interview ("Technical interview on Thu 17 Dec at
+  11:00."), then 8 + 4 columns: likely questions, brush up and your stories on the left; your
+  interviews, questions to ask them and the checklist on the right. "Prepare the questions" is the
+  page's only gold button, and only until the first set exists. Practice opens in the drawer.
 
 ## Components
 
@@ -107,6 +114,10 @@ Every other tone is a mix of these three (`color-mix(in oklab, ...)`), so no fou
 | Stage control | `detail/stage-control.tsx` | Segmented, optimistic. The emerald fill slides to the chosen stage; a failed save slides back and says why |
 | Match block | `detail/match-band.tsx` | Emerald band, gold numeral, the verdict, the arithmetic, then must-have and nice-to-have rows |
 | Not found | `not-found-view.tsx` | Shared by unknown addresses and missing applications |
+| Kind picker | `interview/kind-picker.tsx` | The interview type as a segmented radio group: 2 across in the side column, 4 across in the wide one |
+| Question row | `interview/questions-section.tsx` | Number, category, the question in Newsreader 20px, then "How to answer" (opens the plan in place, numbered steps) and "Practice" (opens the drawer) |
+| Practice drawer | `interview/practice-panel.tsx` | Answer, then "What works", "What is missing" and "A stronger answer". Focus moves to the first result. Nothing is stored |
+| Stories | `interview/stories.tsx` | Three STAR slots that open in place. Saved in the browser on blur, never sent anywhere |
 
 ## Motion
 

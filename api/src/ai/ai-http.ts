@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { AiError } from './ai-error.js';
 
-export type AiFeature = 'analysis' | 'draft';
+export type AiFeature = 'analysis' | 'draft' | 'prep' | 'practice';
 
 const WORDS: Record<
   AiFeature,
@@ -25,6 +25,17 @@ const WORDS: Record<
     name: 'AI writing',
     tooLong: 'Writing the email took too long, try again',
     blocked: 'The AI provider blocked this text, so no draft was made',
+  },
+  prep: {
+    name: 'AI interview prep',
+    tooLong: 'Preparing the questions took too long, try again',
+    blocked: 'The AI provider blocked this text, so no questions were made',
+  },
+  practice: {
+    name: 'AI interview practice',
+    tooLong: 'Reviewing the answer took too long, try again',
+    blocked:
+      'The AI provider blocked this text, so the answer was not reviewed',
   },
 };
 

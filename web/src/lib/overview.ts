@@ -1,6 +1,7 @@
 // Rules for the overview: the question it answers, the register's views and groups.
 // Pure functions, so the wording and the ordering are easy to test.
 import { daysFromToday, followUpStatus, formatShortDate } from './format';
+import { INTERVIEW_KIND_NAMES, interviewLabel, interviewPhrase, interviewTime, upcomingInterviews } from './interview';
 import { isOpen, upcomingFollowUps } from './pipeline';
 import { STATUSES, type Application, type Status } from './types';
 
@@ -81,24 +82,75 @@ export function dueItems(applications: Application[], now: Date = new Date()): D
   });
 }
 
+/** One line in "Coming up": a follow-up in the next 7 days, or an interview today or in the next 7 days. */
+export type ComingItem = {
+  key: string;
+  application: Application;
+  kind: 'follow-up' | 'interview';
+  days: number;
+  at: string; // ISO date-time, for the order within a day
+  label: string; // "In 3 days", "Interview tomorrow, 11:00"
+};
+
 export type ChaseSummary = {
   headline: string; // the question, set large
   context: string; // one sentence that explains the headline
   chase: DueItem[]; // overdue or due today, at most 3
-  coming: DueItem[]; // due in the next 7 days, at most 3
+  coming: ComingItem[]; // interviews and follow-ups in the next 7 days, at most 3
 };
+
+/** Interviews and later follow-ups in one list: soonest day first, and on the same day the interview first. */
+function comingUp(followUps: DueItem[], applications: Application[], now: Date): ComingItem[] {
+  const interviews: ComingItem[] = upcomingInterviews(applications, now).map(({ application, round, days }) => ({
+    key: `interview-${application.id}-${round.scheduledAt}`,
+    application,
+    kind: 'interview',
+    days,
+    at: round.scheduledAt,
+    label: interviewLabel(round.scheduledAt, now),
+  }));
+  const later: ComingItem[] = followUps.map((item) => ({
+    key: `follow-up-${item.application.id}`,
+    application: item.application,
+    kind: 'follow-up',
+    days: item.days,
+    at: item.date,
+    label: item.label,
+  }));
+  return [...interviews, ...later].sort(
+    (a, b) => a.days - b.days || (a.kind === b.kind ? a.at.localeCompare(b.at) : a.kind === 'interview' ? -1 : 1),
+  );
+}
 
 /** Builds the question the overview asks: who to chase today, or a calm line when nothing is due. */
 export function chaseSummary(applications: Application[], now: Date = new Date()): ChaseSummary {
   const due = dueItems(applications, now);
   const dueNow = due.filter((item) => item.days <= 0);
-  const coming = due.filter((item) => item.days > 0).slice(0, MAX_ROWS);
+  const coming = comingUp(
+    due.filter((item) => item.days > 0),
+    applications,
+    now,
+  ).slice(0, MAX_ROWS);
   const first = dueNow[0];
+
+  // An interview today outranks any follow-up: it cannot be moved to tomorrow.
+  const interviewToday = upcomingInterviews(applications, now).find((item) => item.days === 0);
+  if (interviewToday) {
+    const { application, round } = interviewToday;
+    const also =
+      dueNow.length === 0 ? '' : dueNow.length === 1 ? ' One follow-up is also due.' : ` ${dueNow.length} follow-ups are also due.`;
+    return {
+      headline: `Interview with ${application.company} today.`,
+      context: `${INTERVIEW_KIND_NAMES[round.kind]} at ${interviewTime(round.scheduledAt)}.${also}`,
+      chase: dueNow.slice(0, MAX_ROWS),
+      coming,
+    };
+  }
 
   if (!first) {
     return {
       headline: 'Nothing to chase today.',
-      context: nextUpSentence(coming, applications),
+      context: nextUpSentence(coming, applications, now),
       chase: [],
       coming,
     };
@@ -116,9 +168,10 @@ export function chaseSummary(applications: Application[], now: Date = new Date()
   };
 }
 
-function nextUpSentence(coming: DueItem[], applications: Application[]): string {
+function nextUpSentence(coming: ComingItem[], applications: Application[], now: Date): string {
   const next = coming[0];
-  if (next) return `Next up is ${next.application.company} on ${formatShortDate(next.date)}.`;
+  if (next?.kind === 'interview') return `Next up is your ${next.application.company} interview ${interviewPhrase(next.at, now)}.`;
+  if (next) return `Next up is ${next.application.company} on ${formatShortDate(next.at)}.`;
   const hasFollowUps = applications.some((a) => a.followUpAt && isOpen(a.status));
   return hasFollowUps ? 'No follow-ups are due this week.' : 'Set a follow-up date on an application to see it here.';
 }

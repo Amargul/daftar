@@ -170,7 +170,7 @@ it. No secrets are needed: CI uses its own MongoDB container and a fake AI clien
 - [x] AI match check with an explainable score
 - [x] Web app with a full design system
 - [x] AI email drafts: replies to HR, follow-ups and thank-you notes, written as drafts you edit and send
-- [ ] Interview prep: likely questions from the role's skills, your stories, questions to ask, practice
+- [x] Interview prep: likely questions from the role's skills, your stories, questions to ask, practice
 - [ ] A public demo with sample data
 
 The product thinking behind the next two features is in

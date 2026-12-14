@@ -1,6 +1,6 @@
 # Product spec: email writer and interview prep
 
-Status: step 9 (email writer) shipped 15 Dec 2026. Step 10 (interview prep) next.
+Status: step 9 (email writer) and step 10 (interview prep) shipped 15 Dec 2026.
 
 ## The problem
 
@@ -89,7 +89,22 @@ type) and "Prepare for the interview", which opens a focused prep page for that 
 - **Practice**: type an answer, get what is missing and a stronger outline. Client names are best left
   out of practice answers.
 
-The overview also lists upcoming interviews in "Chase today" ("Interview with TechSurge in 2 days").
+The overview also lists upcoming interviews in "Coming up" ("Interview Thu 17 Dec, 11:00").
+
+**As built (15 Dec 2026)**
+- Entry points: the gold "Prepare for the interview" in the title block while the stage is Interviewing
+  (outlined when a follow-up is due, because that one is gold); an "Interview" row in Facts for every
+  stage ("Add an interview" or "Open interview prep"); interview rows in the overview's "Coming up".
+- An interview today becomes the overview headline ("Interview with Northwind Labs today."), ahead of
+  any follow-up, because it cannot move.
+- Interview times are wall-clock times: 11:00 is stored as 11:00Z and always shown as 11:00.
+- Prep is one AI call (8 questions, the brush-up list, 3 questions to ask) and is saved on the
+  application. The AI sees the company, the role, the match check summary and its skills. Never notes,
+  never stories. Answer plans use [blanks] instead of invented facts.
+- Practice is one AI call per answer: what works, what is missing, and a stronger answer built only
+  from what was written. Email addresses and phone numbers are removed first. Nothing is stored.
+- Your stories are kept in the browser only (localStorage), never sent to the API or the AI.
+- Checklist ticks and interview rounds save on the application and show at once (optimistic).
 
 ## Out of scope (on purpose)
 

@@ -98,4 +98,29 @@ describe('chase summary', () => {
     expect(summary.coming.map((item) => item.application.company)).toEqual(['F', 'G', 'H']);
     expect(summary.context).toBe('The follow-up was due on 10 Dec, and 4 more are due or overdue.');
   });
+
+  it('puts an interview today in the headline, ahead of any follow-up', () => {
+    const interviewing = {
+      ...app('Northwind Labs', 'interviewing'),
+      interviews: [{ scheduledAt: '2026-12-14T11:00:00.000Z', kind: 'technical' as const, withWhom: 'Sana' }],
+    };
+    const summary = chaseSummary([interviewing, app('Bluecrest', 'applied', day('2026-12-12'))], now);
+    expect(summary.headline).toBe('Interview with Northwind Labs today.');
+    expect(summary.context).toBe('Technical interview at 11:00. One follow-up is also due.');
+    expect(summary.chase.map((item) => item.application.company)).toEqual(['Bluecrest']);
+    expect(summary.coming[0]).toMatchObject({ kind: 'interview', label: 'Interview today, 11:00' });
+  });
+
+  it('lists interviews in coming up, before a follow-up on the same day, and names the next one', () => {
+    const apps = [
+      app('Kestrel', 'applied', day('2026-12-16')),
+      { ...app('Orbit', 'interviewing'), interviews: [{ scheduledAt: '2026-12-16T09:30:00.000Z', kind: 'hr' as const }] },
+      // A closed application's interview is not shown.
+      { ...app('Gone', 'withdrawn'), interviews: [{ scheduledAt: '2026-12-15T10:00:00.000Z', kind: 'final' as const }] },
+    ];
+    const summary = chaseSummary(apps, now);
+    expect(summary.headline).toBe('Nothing to chase today.');
+    expect(summary.context).toBe('Next up is your Orbit interview on Wed 16 Dec at 09:30.');
+    expect(summary.coming.map((item) => item.label)).toEqual(['Interview Wed 16 Dec, 09:30', 'In 2 days']);
+  });
 });
