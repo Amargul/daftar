@@ -75,7 +75,13 @@ where the last one stopped.
 - Calendar reminders for interviews and follow-ups, starting with "Add to calendar" (.ics file).
 - From the competitor research: contacts per application, stats, a keyword-gap view, a public demo.
 
+## Where we stopped (15 Dec 2026)
+
+Steps 10 (interview prep) and 11 (add a job from its link) are pushed. The demo servers are stopped.
+
 ## Next
 
-- Decide on the ideas above.
+- Decide on the ideas above, starting with "Add to calendar" reminders.
+- Small fixes worth doing: one retry on Gemini 503 "high demand", and an app time zone setting.
 - Drop the demo databases (`jobtracker_demo`, `jobtracker_demo_empty`) when the demo is no longer needed.
+  The demo database also holds a test application, "SmartRecruiters", added while trying the job import.
