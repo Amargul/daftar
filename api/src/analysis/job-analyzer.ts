@@ -21,25 +21,8 @@ export type AnalyzerOutput = {
   aiModel: string;
 };
 
-// A closed list of reasons. The service maps each one to one HTTP status.
-export type AnalysisErrorCode =
-  | 'not_configured'
-  | 'rate_limited'
-  | 'provider_rejected'
-  | 'timeout'
-  | 'unavailable'
-  | 'blocked'
-  | 'bad_output'
-  | 'no_skills'
-  | 'unexpected';
-
-/** An error with a known reason. The message is the code, so no secret or provider text leaks. */
-export class JobAnalysisError extends Error {
-  constructor(readonly code: AnalysisErrorCode) {
-    super(code);
-    this.name = 'JobAnalysisError';
-  }
-}
+// The analysis uses the shared AI error (src/ai/ai-error.ts); these names are kept for readability here.
+export { AiError as JobAnalysisError, type AiErrorCode as AnalysisErrorCode } from '../ai/ai-error.js';
 
 export interface JobAnalyzer {
   analyze(input: AnalyzerInput): Promise<AnalyzerOutput>;

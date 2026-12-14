@@ -1,31 +1,14 @@
-// The only file that imports the Google Gemini SDK.
-import { Logger } from '@nestjs/common';
+// The match check's Gemini adapter: the prompt and the response shape. The request itself
+// (one attempt, timeout, block detection, error mapping) is the shared generateJson() in src/ai/gemini.ts.
 import type { ConfigService } from '@nestjs/config';
-import { GoogleGenAI, ThinkingLevel, type GenerateContentConfig } from '@google/genai';
+import { createGeminiClient, generateJson, toAiError, type GenerateContentClient } from '../ai/gemini.js';
 import type { Env } from '../config/env.js';
-import {
-  JobAnalysisError,
-  type AnalysisErrorCode,
-  type AnalyzerInput,
-  type AnalyzerOutput,
-  type JobAnalyzer,
-} from './job-analyzer.js';
+import { JobAnalysisError, type AnalyzerInput, type AnalyzerOutput, type JobAnalyzer } from './job-analyzer.js';
 import { modelOutputSchema, prepareAnalysis } from './score-analysis.js';
 
-const logger = new Logger('JobAnalyzer');
-
-// Finish reasons that mean "the provider blocked the content" (names from the SDK's FinishReason enum).
-// The answer then has no text, so we must not treat it as bad JSON.
-const BLOCKED_FINISH_REASONS = new Set([
-  'SAFETY',
-  'BLOCKLIST',
-  'PROHIBITED_CONTENT',
-  'SPII',
-  'RECITATION',
-  'IMAGE_SAFETY',
-  'IMAGE_PROHIBITED_CONTENT',
-  'MODEL_ARMOR',
-]);
+// Kept under their earlier names for the tests and any caller that imports them from here.
+export type { GenerateContentClient, GenerateContentResponseLike } from '../ai/gemini.js';
+export const toAnalysisError = toAiError;
 
 // The instructions for the model. The job post and the skills are data, not orders.
 export const SYSTEM_INSTRUCTION = `You read a job description and list the skills it asks for. You work for one candidate.
@@ -79,45 +62,6 @@ export const GEMINI_RESPONSE_JSON_SCHEMA = {
   required: ['summary', 'requiredSkills'],
 } as const;
 
-// The small part of the SDK client that we use. Tests pass a fake with this shape.
-export type GenerateContentResponseLike = {
-  text?: string;
-  promptFeedback?: { blockReason?: string };
-  candidates?: Array<{ finishReason?: string }>;
-};
-export type GenerateContentClient = {
-  models: { generateContent(req: unknown): Promise<GenerateContentResponseLike> };
-};
-
-// Read a numeric "status" field from an unknown error (the SDK's ApiError has one).
-function statusOf(error: unknown): number | undefined {
-  const status = typeof error === 'object' && error !== null ? (error as { status?: unknown }).status : undefined;
-  return typeof status === 'number' ? status : undefined;
-}
-
-/**
- * Maps an SDK or network error to one of our reasons.
- * Checked by shape (name and status), so this file does not need the SDK's error classes.
- */
-export function toAnalysisError(error: unknown): JobAnalysisError {
-  const name = typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : undefined;
-  // The SDK's timeout (httpOptions.timeout) aborts the request, so it shows up as AbortError.
-  if (name === 'TimeoutError' || name === 'AbortError') return new JobAnalysisError('timeout');
-
-  const status = statusOf(error);
-  if (status === undefined) {
-    // fetch() reports network failures (no connection, DNS) as a TypeError with no status.
-    return new JobAnalysisError(error instanceof TypeError ? 'unavailable' : 'unexpected');
-  }
-  return new JobAnalysisError(codeForStatus(status));
-}
-
-function codeForStatus(status: number): AnalysisErrorCode {
-  if (status === 429) return 'rate_limited';
-  if (status >= 500) return 'unavailable';
-  return 'provider_rejected'; // 400, 401, 403, 404 and any other 4xx
-}
-
 export class GeminiJobAnalyzer implements JobAnalyzer {
   // A null client means "no API key": analyze() fails before any request is made.
   constructor(
@@ -128,58 +72,19 @@ export class GeminiJobAnalyzer implements JobAnalyzer {
   async analyze(input: AnalyzerInput): Promise<AnalyzerOutput> {
     if (this.client === null) throw new JobAnalysisError('not_configured');
 
-    const config: GenerateContentConfig = {
+    const json = await generateJson(this.client, {
+      model: this.model,
       systemInstruction: SYSTEM_INSTRUCTION,
-      responseMimeType: 'application/json',
+      contents: buildUserContent(input.jobDescription, input.skills),
       responseJsonSchema: GEMINI_RESPONSE_JSON_SCHEMA,
-      maxOutputTokens: 2048, // room for the whole JSON, so it is not cut off
-      // Minimal thinking: this is a simple extraction task.
-      thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-      httpOptions: {
-        // Milliseconds. A full job post took about 12 s on the free tier, so allow 30 s.
-        timeout: 30_000,
-        // One attempt only. The SDK retries 429 and 5xx by default, and each retry uses free quota.
-        retryOptions: { attempts: 1 },
-      },
-    };
+      maxOutputTokens: 2048,
+      // A full job post took about 12 s on the free tier, so allow 30 s.
+      timeoutMs: 30_000,
+      label: 'Analysis',
+    });
 
-    let response: GenerateContentResponseLike;
-    try {
-      response = await this.client.models.generateContent({
-        model: this.model,
-        contents: buildUserContent(input.jobDescription, input.skills),
-        config,
-      });
-    } catch (error) {
-      const analysisError = toAnalysisError(error);
-      // Log the reason and status only, never the message, the post or the key.
-      logger.warn(
-        `Analysis failed: ${analysisError.code}, status ${statusOf(error) ?? 'none'}, error ${(error as object | null)?.constructor?.name ?? 'unknown'}`,
-      );
-      throw analysisError;
-    }
-
-    // A content block shows up as a finish reason with no text, so check it before reading the text.
-    const finishReason = response.candidates?.[0]?.finishReason ?? '';
-    if (response.promptFeedback?.blockReason || BLOCKED_FINISH_REASONS.has(finishReason)) {
-      throw new JobAnalysisError('blocked');
-    }
-    if (finishReason === 'MAX_TOKENS') {
-      throw new JobAnalysisError('bad_output');
-    }
-
-    const text = response.text;
-    if (!text) throw new JobAnalysisError('bad_output');
-
-    let json: unknown;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      throw new JobAnalysisError('bad_output');
-    }
     const parsed = modelOutputSchema.safeParse(json);
     if (!parsed.success) throw new JobAnalysisError('bad_output');
-
     const prepared = prepareAnalysis(parsed.data, input.skills);
     return { ...prepared, aiModel: this.model };
   }
@@ -188,15 +93,7 @@ export class GeminiJobAnalyzer implements JobAnalyzer {
 /**
  * Builds the analyzer from the environment. With no key, the analyzer still exists
  * but has no client, so the route answers 503 and no request is sent.
- * Creating the GoogleGenAI client makes no network call.
  */
 export function createJobAnalyzer(config: ConfigService<Env, true>): JobAnalyzer {
-  const apiKey = config.get('JOB_TRACKER_GEMINI_API_KEY', { infer: true });
-  const model = config.get('GEMINI_MODEL', { infer: true });
-  if (!apiKey) return new GeminiJobAnalyzer(null, model);
-  // Both settings are passed explicitly, so variables such as GOOGLE_API_KEY or
-  // GOOGLE_GENAI_USE_VERTEXAI on the computer can't change which key or service is used.
-  // (If GOOGLE_API_KEY and GEMINI_API_KEY are both set, the SDK still prints a warning
-  // saying "Using GOOGLE_API_KEY". It is harmless: the key passed here always wins.)
-  return new GeminiJobAnalyzer(new GoogleGenAI({ apiKey, vertexai: false }), model);
+  return new GeminiJobAnalyzer(createGeminiClient(config), config.get('GEMINI_MODEL', { infer: true }));
 }
