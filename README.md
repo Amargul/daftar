@@ -1,8 +1,9 @@
-<p align="center">
-  <img src="docs/brand/daftar-icon.svg" alt="Daftar logo" width="84" height="84">
-</p>
-
-<h1 align="center">Daftar</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/daftar-logo-dark.png">
+    <img src="docs/brand/daftar-logo-light.png" alt="Daftar" width="300">
+  </picture>
+</h1>
 
 <p align="center">
   <strong>Know who to chase today.</strong><br>
