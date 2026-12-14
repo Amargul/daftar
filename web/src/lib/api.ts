@@ -1,0 +1,79 @@
+// Talks to the Job Tracker API. Used on the server only (Server Components and
+// Server Actions), so the browser never calls the API directly and API_URL stays private.
+import type { Analysis, Application, ApplicationInput, ApplicationList, Status } from './types';
+import { isApplicationId } from './types';
+
+const API_URL = (process.env.API_URL ?? 'http://127.0.0.1:3000').replace(/\/+$/, '');
+
+/** An error from the API, with its HTTP status and a message that is safe to show. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      ...init,
+      cache: 'no-store', // always fresh data, never a cached copy
+      headers: { 'content-type': 'application/json', ...init.headers },
+    });
+  } catch {
+    throw new ApiError(503, `Can't reach the API at ${API_URL}. Is it running?`);
+  }
+
+  if (response.status === 204) return undefined as T;
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw new ApiError(response.status, messageFrom(body, response.status));
+  return body as T;
+}
+
+// The API answers errors as { message: string | string[] }.
+function messageFrom(body: unknown, status: number): string {
+  const message = (body as { message?: unknown } | null)?.message;
+  if (Array.isArray(message)) return message.join('. ');
+  if (typeof message === 'string' && message) return message;
+  return `The request failed (HTTP ${status}).`;
+}
+
+function idPath(id: string): string {
+  if (!isApplicationId(id)) throw new ApiError(404, 'Application not found');
+  return `/applications/${id}`;
+}
+
+export const api = {
+  list(params: { status?: Status; limit?: number; cursor?: string } = {}) {
+    const query = new URLSearchParams();
+    if (params.status) query.set('status', params.status);
+    if (params.limit) query.set('limit', String(params.limit));
+    if (params.cursor) query.set('cursor', params.cursor);
+    const suffix = query.size ? `?${query}` : '';
+    return request<ApplicationList>(`/applications${suffix}`);
+  },
+  /** Every application, newest first: follows nextCursor page by page (100 per page, at most 10 pages). */
+  async listAll(): Promise<Application[]> {
+    const all: Application[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 10; page++) {
+      const { items, nextCursor } = await api.list({ limit: 100, cursor });
+      all.push(...items);
+      if (!nextCursor) break;
+      cursor = nextCursor;
+    }
+    return all;
+  },
+  get: (id: string) => request<Application>(idPath(id)),
+  create: (input: ApplicationInput) =>
+    request<Application>('/applications', { method: 'POST', body: JSON.stringify(input) }),
+  update: (id: string, changes: Partial<ApplicationInput>) =>
+    request<Application>(idPath(id), { method: 'PATCH', body: JSON.stringify(changes) }),
+  remove: (id: string) => request<void>(idPath(id), { method: 'DELETE' }),
+  analyze: (id: string, input: { jobDescription: string; skills: string[] }) =>
+    request<Analysis>(`${idPath(id)}/analysis`, { method: 'POST', body: JSON.stringify(input) }),
+};

@@ -41,6 +41,25 @@ jobs:
       - run: npm test
       - run: npm run test:e2e
 
+  web:
+    name: Web page lint, test and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      # The pages load their data when someone opens them, so the build needs no API.
+      - run: npm run build
+
   docker:
     name: Docker image and compose
     needs: test

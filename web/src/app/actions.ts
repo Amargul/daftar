@@ -1,0 +1,118 @@
+'use server';
+// Server Actions: the forms call these, they run on the server and talk to the API.
+// Anyone can call a Server Action, so every input is checked again here.
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { api, ApiError } from '@/lib/api';
+import { parseSkills } from '@/lib/skills';
+import { isApplicationId, isStatus, type Analysis, type ApplicationInput } from '@/lib/types';
+
+export type FormState = { ok?: boolean; error?: string };
+export type AnalyzeState = { error?: string; analysis?: Analysis };
+
+function field(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+// "example.com/job" becomes "https://example.com/job"; the API only accepts http(s) links.
+function withProtocol(url: string): string {
+  return url && !/^https?:\/\//i.test(url) ? `https://${url}` : url;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof ApiError ? error.message : 'Something went wrong. Please try again.';
+}
+
+function refresh(id?: string) {
+  revalidatePath('/');
+  if (id) revalidatePath(`/applications/${id}`);
+}
+
+/** Reads the add/edit form. `clear` decides what an empty optional field becomes. */
+function readForm(form: FormData, clear: null | undefined): ApplicationInput {
+  const optional = (name: string) => field(form, name) || clear;
+  const status = field(form, 'status');
+  const jobUrl = field(form, 'jobUrl');
+  return {
+    company: field(form, 'company'),
+    role: field(form, 'role'),
+    status: isStatus(status) ? status : undefined,
+    jobUrl: jobUrl ? withProtocol(jobUrl) : clear,
+    location: optional('location'),
+    appliedAt: optional('appliedAt'),
+    followUpAt: optional('followUpAt'),
+    notes: optional('notes'),
+  };
+}
+
+export async function createApplicationAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const input = readForm(form, undefined);
+  if (!input.company || !input.role) return { error: 'Company and role are required.' };
+  try {
+    await api.create(input);
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  refresh();
+  return { ok: true };
+}
+
+export async function updateApplicationAction(
+  id: string,
+  _prev: FormState,
+  form: FormData,
+): Promise<FormState> {
+  if (!isApplicationId(id)) return { error: 'Application not found' };
+  const input = readForm(form, null); // an emptied field is cleared
+  if (!input.company || !input.role) return { error: 'Company and role are required.' };
+  try {
+    await api.update(id, input);
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  refresh(id);
+  return { ok: true };
+}
+
+export async function updateStatusAction(id: string, status: string): Promise<FormState> {
+  if (!isApplicationId(id) || !isStatus(status)) return { error: 'Invalid status change.' };
+  try {
+    await api.update(id, { status });
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  refresh(id);
+  return { ok: true };
+}
+
+export async function deleteApplicationAction(id: string): Promise<FormState> {
+  if (!isApplicationId(id)) return { error: 'Application not found' };
+  try {
+    await api.remove(id);
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  refresh();
+  redirect('/');
+}
+
+export async function analyzeApplicationAction(
+  id: string,
+  _prev: AnalyzeState,
+  form: FormData,
+): Promise<AnalyzeState> {
+  if (!isApplicationId(id)) return { error: 'Application not found' };
+  const jobDescription = field(form, 'jobDescription');
+  const skills = parseSkills(field(form, 'skills'));
+  if (jobDescription.length < 50) return { error: 'Paste the full job post (at least 50 characters).' };
+  if (jobDescription.length > 20000) return { error: 'The job post is too long (20,000 characters at most).' };
+  if (skills.length === 0) return { error: 'Add at least one of your skills.' };
+  try {
+    const analysis = await api.analyze(id, { jobDescription, skills });
+    refresh(id);
+    return { analysis };
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+}

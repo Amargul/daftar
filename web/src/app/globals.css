@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+/* Design tokens (see web/DESIGN.md). Each one in @theme also becomes a Tailwind
+   utility: bg-bg, bg-surface, text-text, text-text-muted, border-border,
+   bg-status-offer-bg, text-score-high, rounded-control, shadow-float, ... */
+@theme {
+  /* surfaces */
+  --color-bg: #fbfbfa;
+  --color-surface: #ffffff;
+  --color-surface-hover: #f7f7f5;
+  --color-skeleton: #f1f1ef;
+  --color-scrim: rgba(47, 52, 55, 0.16);
+
+  /* text */
+  --color-text: #2f3437;
+  --color-text-muted: #6b6a67;
+
+  /* lines: border for dividers, border-strong for form fields (3:1 contrast) */
+  --color-border: #eaeaea;
+  --color-border-strong: #8c8c88;
+
+  /* one accent: focus ring, links, selected tab, high match score */
+  --color-accent: #2f5d8a;
+  --color-focus-ring: #2f5d8a;
+
+  /* primary button */
+  --color-primary: #2f3437;
+  --color-primary-hover: #1f2326;
+  --color-on-primary: #ffffff;
+
+  /* danger: errors and delete */
+  --color-danger: #9f2f2d;
+  --color-danger-bg: #fdebec;
+
+  /* status badges (background / text), all pass AA at 12px */
+  --color-status-saved-bg: #f1f1ef;
+  --color-status-saved-fg: #5f5e5b;
+  --color-status-applied-bg: #e1f3fe;
+  --color-status-applied-fg: #1f6c9f;
+  --color-status-interviewing-bg: #fbf3db;
+  --color-status-interviewing-fg: #956400;
+  --color-status-offer-bg: #edf3ec;
+  --color-status-offer-fg: #346538;
+  --color-status-rejected-bg: #fdebec;
+  --color-status-rejected-fg: #9f2f2d;
+  --color-status-withdrawn-bg: #f1f1ef;
+  --color-status-withdrawn-fg: #6b6a67;
+
+  /* match score: the number carries the meaning, colour only supports it */
+  --color-score-high: #2f5d8a;
+  --color-score-mid: #2f3437;
+  --color-score-low: #6b6a67;
+
+  /* one radius scale */
+  --radius-badge: 4px;
+  --radius-control: 6px;
+  --radius-surface: 8px;
+
+  /* elevation only for the drawer and popovers */
+  --shadow-float: 0 8px 24px rgba(47, 52, 55, 0.08);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* The fonts come from next/font (see layout.tsx). */
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+:root {
+  color-scheme: light;
+  --duration-fast: 120ms;
+  --duration-base: 150ms;
+  --duration-drawer: 180ms;
+  --container-max: 1200px;
+  --row-height: 40px;
+  --drawer-width: 440px;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}
+
+/* Numbers, dates and scores: monospaced digits so columns line up. */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

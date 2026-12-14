@@ -13,6 +13,8 @@ api/.claude/
 api/.agents/
 api/AGENTS.md
 api/CLAUDE.md
+web/AGENTS.md
+web/CLAUDE.md
 
 # OS and editor files
 .DS_Store
