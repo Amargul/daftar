@@ -7,7 +7,15 @@ import { MatchBand } from '@/components/detail/match-band';
 import { MatchCheckForm } from '@/components/detail/match-check-form';
 import type { Analysis } from '@/lib/types';
 
-export function MatchSection({ applicationId, initial }: { applicationId: string; initial?: Analysis }) {
+export function MatchSection({
+  applicationId,
+  initial,
+  jobDescription,
+}: {
+  applicationId: string;
+  initial?: Analysis;
+  jobDescription?: string;
+}) {
   const action = useMemo(() => analyzeApplicationAction.bind(null, applicationId), [applicationId]);
   const [state, formAction] = useActionState(action, {});
 
@@ -44,7 +52,7 @@ export function MatchSection({ applicationId, initial }: { applicationId: string
         )}
       </div>
 
-      <MatchCheckForm action={formAction} hasResult={Boolean(shown)} />
+      <MatchCheckForm action={formAction} hasResult={Boolean(shown)} savedJobPost={jobDescription} />
     </section>
   );
 }

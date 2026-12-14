@@ -170,6 +170,12 @@ export class Application {
   @Prop({ type: String, trim: true, maxlength: 2000 })
   notes?: string;
 
+  // The job post's text, kept when the job was added from a link or pasted text, so the match check
+  // can reuse it. Up to 20 KB, so it is left out of every query unless asked for (select: false):
+  // the list stays small and only one application's page loads it.
+  @Prop({ type: String, trim: true, maxlength: 20000, select: false })
+  jobDescription?: string;
+
   // default: undefined keeps the field out of the database until an analysis is saved.
   @Prop({ type: JobAnalysisSchema, default: undefined })
   analysis?: JobAnalysis;

@@ -61,7 +61,8 @@ export class ApplicationsService {
   }
 
   async findOne(id: string): Promise<ApplicationView> {
-    const row = await this.applications.findById(id).lean<ApplicationRow>();
+    // One application's page is the only place that needs the job post's text.
+    const row = await this.applications.findById(id).select('+jobDescription').lean<ApplicationRow>();
     if (!row) throw new NotFoundException('Application not found');
     return toView(row);
   }
@@ -81,6 +82,7 @@ export class ApplicationsService {
 
     const row = await this.applications
       .findByIdAndUpdate(id, update, { returnDocument: 'after', runValidators: true })
+      .select('+jobDescription')
       .lean<ApplicationRow>();
     if (!row) throw new NotFoundException('Application not found');
     return toView(row);

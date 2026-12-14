@@ -8,7 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Drawer } from '@/components/ui/drawer';
 import { Field, FormError, inputClasses, textareaClasses } from '@/components/ui/field';
 import { toDateInput } from '@/lib/format';
-import { STATUSES, STATUS_LABELS, type Application, type Status } from '@/lib/types';
+import { applyImport } from '@/lib/job-import';
+import { STATUSES, STATUS_LABELS, type Application, type JobImport, type Status } from '@/lib/types';
+import { JobImportPanel } from './job-import-panel';
 
 type Props = { mode: 'create' } | { mode: 'edit'; application: Application };
 
@@ -80,11 +82,23 @@ function ApplicationForm(props: Props & { onDone: () => void }) {
   // The inputs are controlled, so React 19 clearing the form after an action cannot wipe
   // what the person typed when a save fails.
   const [values, setValues] = useState(() => initialValues(application));
+  // From the job import (add form only): the job post's text, saved with the application, and the
+  // fields the import could not find. Typing in a field takes it off the missing list.
+  const [jobDescription, setJobDescription] = useState('');
+  const [missing, setMissing] = useState<JobImport['missing']>([]);
   const bind = (key: TextKey) => ({
     value: values[key],
-    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setValues((current) => ({ ...current, [key]: event.target.value })),
+    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      setValues((current) => ({ ...current, [key]: event.target.value }));
+      setMissing((current) => current.filter((name) => name !== key));
+    },
   });
+  const notFound = (key: JobImport['missing'][number]) => (missing.includes(key) ? 'Not found in the job post. Type it in.' : undefined);
+  function imported(result: JobImport) {
+    setValues((current) => applyImport(current, result));
+    setJobDescription((current) => result.description ?? current);
+    setMissing(result.missing);
+  }
   const canSave = values.company.trim() !== '' && values.role.trim() !== '';
 
   // Close after a successful save. Each submit returns a new state object, so this runs once per save.
@@ -95,21 +109,28 @@ function ApplicationForm(props: Props & { onDone: () => void }) {
   return (
     <form action={formAction} className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">
-        <Field label="Company" htmlFor={fieldId('company')}>
+        {application ? null : (
+          <>
+            <JobImportPanel onImported={imported} />
+            <input type="hidden" name="jobDescription" value={jobDescription} />
+          </>
+        )}
+        <Field label="Company" htmlFor={fieldId('company')} hint={notFound('company')}>
           <input
             id={fieldId('company')}
             name="company"
             required
-            data-autofocus
+            // In the add form the job link comes first and takes the focus.
+            data-autofocus={application ? true : undefined}
             autoComplete="organization"
             className={inputClasses}
             {...bind('company')}
           />
         </Field>
-        <Field label="Role" htmlFor={fieldId('role')}>
+        <Field label="Role" htmlFor={fieldId('role')} hint={notFound('role')}>
           <input id={fieldId('role')} name="role" required autoComplete="off" className={inputClasses} {...bind('role')} />
         </Field>
-        <Field label="Location" htmlFor={fieldId('location')} optional>
+        <Field label="Location" htmlFor={fieldId('location')} optional hint={notFound('location')}>
           <input
             id={fieldId('location')}
             name="location"

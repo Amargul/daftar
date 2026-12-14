@@ -80,6 +80,10 @@ export default async function ApplicationPage({ params }: RouteParams) {
   const followUpDue = isFollowUpDue(application, now);
   const interviewing = application.status === 'interviewing';
   const matchCheckFirst = !application.analysis;
+  // On phones a single long word ("SmartRecruiters") is wider than the screen at 52px, so long words get a
+  // smaller phone size instead of breaking in the middle. Desktop sizes are wide enough either way.
+  const longestWord = Math.max(...application.company.split(/\s+/).map((word) => word.length));
+  const nameSize = longestWord > 11 ? 'text-[38px]' : 'text-[52px]';
   const subtitle = [
     application.location ? `${application.location}.` : null,
     application.appliedAt ? `Applied ${formatDate(application.appliedAt)}.` : null,
@@ -104,15 +108,16 @@ export default async function ApplicationPage({ params }: RouteParams) {
           </span>
         </nav>
 
-        <div className="mt-8 flex flex-col gap-8 border-b border-rule-strong pb-10 md:flex-row md:items-end md:justify-between">
+        <div className="mt-8 flex flex-col gap-8 border-b border-rule-strong pb-10 md:flex-row md:flex-wrap md:items-end md:justify-between">
           <div className="min-w-0">
-            <h1 className="font-serif text-[52px] leading-[0.98] font-normal tracking-[-0.02em] text-balance break-words md:text-[96px]">
+            <h1 className={`font-serif ${nameSize} leading-[0.98] font-normal tracking-[-0.02em] text-balance break-words md:text-[96px]`}>
               {application.company}
             </h1>
             <p className="mt-4 font-serif text-[22px] leading-snug">{application.role}</p>
             {subtitle ? <p className="mt-2 text-[15px] text-muted">{subtitle}</p> : null}
           </div>
-          <div className="flex flex-wrap gap-3 lg:shrink-0">
+          {/* Beside the name when both fit on one line, otherwise on their own line under it (the row wraps). */}
+          <div className="flex flex-wrap gap-3">
             <ApplicationFormDrawer mode="edit" application={application} />
             <EmailDrawer application={application} suggested={suggestEmail(application, now)} primary={followUpDue} />
             {interviewing ? (
@@ -139,7 +144,7 @@ export default async function ApplicationPage({ params }: RouteParams) {
 
         <div className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] lg:gap-16">
           <div className="min-w-0">
-            <MatchSection applicationId={application.id} initial={application.analysis} />
+            <MatchSection applicationId={application.id} initial={application.analysis} jobDescription={application.jobDescription} />
           </div>
 
           <aside aria-label="Facts and actions" className="flex min-w-0 flex-col gap-12">

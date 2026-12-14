@@ -11,7 +11,8 @@ read it first, and add a dated entry for every finished step or decision.
   Supertest. AI features call Google Gemini through one shared helper, `api/src/ai/gemini.ts`
   (`generateJson`: one attempt, a timeout, block detection, errors mapped by `api/src/ai/ai-http.ts`).
   Feature modules: `applications`, `analysis` (match check), `messages` (email drafts and contacts),
-  `interviews` (prep and practice). See `api/README.md` and `api/AGENTS.md`.
+  `interviews` (prep and practice), `job-imports` (job post from a link or text; the page fetch only
+  ever reaches public addresses, see `api/src/job-imports/safe-fetch.ts`). See `api/README.md` and `api/AGENTS.md`.
 - `web/`: Next.js 16 (App Router, Server Actions, Cache Components and partial prefetching), React 19,
   Tailwind CSS 4. The browser never calls the API: pages and Server Actions do, through `web/src/lib/api.ts`.
   See `web/README.md`.

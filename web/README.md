@@ -3,7 +3,8 @@
 Next.js 16 (App Router, React 19, Tailwind CSS 4) front end for the API in `../api`.
 
 - `/` is the overview: today's chase, the stage bar and the register, with search (`/`), filters
-  and the add drawer (`N`).
+  and the add drawer (`N`). The add drawer starts from the job post: paste its link (or its text) and
+  the company, role and location fill in; the job text is saved for the match check.
 - `/applications/<id>` is one application: the stage control, the AI match check, the email writer
   (drafts you edit and send yourself, then log with "I sent it"), its facts and history, the follow-up
   date and delete.
@@ -39,7 +40,7 @@ The repo-root `docker-compose.yml` runs it next to the API with `API_URL=http://
 - `src/app/` pages, loading, error and not-found states, Server Actions, the favicon (`icon.svg`)
 - `src/components/overview/` the question headline, chase band, stage bar, search, tabs and register
 - `src/components/detail/` the stage control, match block and check form, facts, follow-up and delete
-- `src/components/applications/` the add and edit drawer form
+- `src/components/applications/` the add and edit drawer form, and the job import panel
 - `src/components/email/` the email writer drawer
 - `src/components/interview/` the prep page: rounds, questions and practice, brush up, stories, checklist
 - `src/components/ui/` shared pieces: button, chip, field, drawer

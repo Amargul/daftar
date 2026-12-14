@@ -171,6 +171,7 @@ it. No secrets are needed: CI uses its own MongoDB container and a fake AI clien
 - [x] Web app with a full design system
 - [x] AI email drafts: replies to HR, follow-ups and thank-you notes, written as drafts you edit and send
 - [x] Interview prep: likely questions from the role's skills, your stories, questions to ask, practice
+- [x] Add a job from its link (or its pasted text): company, role and location fill in, and the job text feeds the match check
 - [ ] A public demo with sample data
 
 The product thinking behind the next two features is in

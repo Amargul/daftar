@@ -11,7 +11,8 @@ NestJS 12 (TypeScript, ES modules) REST API for Daftar, the job application trac
 | Method and path | What it does |
 |---|---|
 | `GET /health` | `{"status":"ok","database":"up"}`, or 503 when the database is down |
-| `POST /applications` | Add an application. Required: `company`, `role`. Optional: `status` (`saved`, `applied`, `interviewing`, `offer`, `rejected`, `withdrawn`; default `applied`), `jobUrl`, `location`, `appliedAt`, `followUpAt`, `notes`. Answers 201 |
+| `POST /applications` | Add an application. Required: `company`, `role`. Optional: `status` (`saved`, `applied`, `interviewing`, `offer`, `rejected`, `withdrawn`; default `applied`), `jobUrl`, `location`, `appliedAt`, `followUpAt`, `notes`, `jobDescription` (the job post's text, up to 20000 characters; returned by `GET /applications/:id` only, never in the list). Answers 201 |
+| `POST /job-imports` | Body: `url` (http or https) or `text` (the job post, 50 to 20000 characters), never both. Answers 200 with `{ company, role, location, jobUrl, description, method, missing, aiModel }` to fill the add form; nothing is stored. A link is read from the page's own job data (schema.org JobPosting) when it has it, otherwise the AI reads the page text. Pages are fetched from public addresses only (checked at every redirect), within 15 seconds and 3 MB. LinkedIn links are refused on purpose (its rules); paste the text instead. Errors: 400 bad link or private address, 422 page refused, missing, not a web page or not one job post, 429 too many at once, 502 or 504 site problems, plus the AI errors as for the analysis |
 | `GET /applications?status=&limit=&cursor=` | Newest first, 20 per page by default (max 100). Answers `{ items, nextCursor }`; pass `nextCursor` as `cursor` for the next page |
 | `GET /applications/:id` | One application, or 404. Includes `analysis` when one was saved |
 | `PATCH /applications/:id` | Change any of the fields above; at least one is required. Send an optional field as `null` to clear it. Also takes `interviews` (up to 20 rounds of `{ scheduledAt, kind, withWhom? }`; `scheduledAt` is the wall-clock time as ISO, `11:00` sent as `...T11:00:00Z`) and `prepChecklist` (the ticked checklist keys) |
@@ -54,4 +55,5 @@ The API has no login yet, so it listens on this computer only (`HOST=127.0.0.1`)
 - `src/analysis/`: the match check
 - `src/messages/`: email drafts and the "I sent it" log
 - `src/interviews/`: interview prep and answer practice
+- `src/job-imports/`: reading a job post from a link or pasted text (safe page fetch, JSON-LD, AI fallback)
 - `test/`: end-to-end tests. The applications tests use a throwaway database that is dropped afterwards.

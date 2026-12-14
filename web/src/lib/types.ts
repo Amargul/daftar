@@ -76,6 +76,8 @@ export type Application = {
   appliedAt?: string; // ISO date-time
   followUpAt?: string; // ISO date-time
   notes?: string;
+  // The job post's text, saved when the job was added from a link or pasted text. Only on one application, never in the list.
+  jobDescription?: string;
   analysis?: Analysis;
   contacts?: ContactLog[];
   interviews?: InterviewRound[];
@@ -97,6 +99,19 @@ export type ApplicationInput = {
   appliedAt?: string | null;
   followUpAt?: string | null;
   notes?: string | null;
+  jobDescription?: string | null;
+};
+
+/** What POST /job-imports returns to fill the add form. Nothing is stored until the form is saved. */
+export type JobImport = {
+  company: string | null;
+  role: string | null;
+  location: string | null;
+  jobUrl: string | null;
+  description: string | null;
+  method: 'page' | 'ai'; // page: the page's own job data; ai: the AI read the text
+  missing: Array<'company' | 'role' | 'location'>;
+  aiModel: string | null;
 };
 
 /** A MongoDB id: 24 hexadecimal characters. Checked before an id goes into a URL. */

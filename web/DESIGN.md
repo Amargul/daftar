@@ -74,7 +74,7 @@ Every other tone is a mix of these three (`color-mix(in oklab, ...)`), so no fou
 | Use | Font | Size (phone / desktop) |
 | --- | --- | --- |
 | Overview question | Newsreader 400, -0.02em | 48 / 96 to 112px, two lines at most |
-| Detail company name | Newsreader 400 | 52 / 96px |
+| Detail company name | Newsreader 400 | 52 (38 when a word is longer than 11 letters) / 96px |
 | Match score numeral | Newsreader 500, gold on emerald | 120 / 200px |
 | 404 numeral | Newsreader 500, gold on emerald | 144 / 232 to 280px |
 | Section heading | Newsreader | 28 to 40px |
@@ -97,7 +97,8 @@ Every other tone is a mix of these three (`color-mix(in oklab, ...)`), so no fou
   stage control, then 8 + 4 columns: the match block and check form on the left; Facts, Next and Delete
   on the right. The gold action is the next best step, in this order: "Write the follow-up" when a
   follow-up is due, "Prepare for the interview" while interviewing, "Run match check" when there is none.
-  From 1024px the buttons never shrink, so they stay on one line.
+  The buttons sit beside the company name when both fit on one line; otherwise they move under it, so a
+  long name never breaks mid-word.
 - **Interview prep:** the headline names the next interview ("Technical interview on Thu 17 Dec at
   11:00."), then 8 + 4 columns: likely questions, brush up and your stories on the left; your
   interviews, questions to ask them and the checklist on the right. "Prepare the questions" is the
@@ -117,6 +118,7 @@ Every other tone is a mix of these three (`color-mix(in oklab, ...)`), so no fou
 | Kind picker | `interview/kind-picker.tsx` | The interview type as a segmented radio group: 2 across in the side column, 4 across in the wide one |
 | Question row | `interview/questions-section.tsx` | Number, category, the question in Newsreader 20px, then "How to answer" (opens the plan in place, numbered steps) and "Practice" (opens the drawer) |
 | Practice drawer | `interview/practice-panel.tsx` | Answer, then "What works", "What is missing" and "A stronger answer". Focus moves to the first result. Nothing is stored |
+| Job import | `applications/job-import-panel.tsx` | Top of the add drawer only. Link field with an outline "Fill in" (Enter reads the link, it never saves the form); "Paste the job text instead" opens a text box, which also opens by itself after a failed link. A one-line note says where the details came from; fields not found get the hint "Not found in the job post" |
 | Stories | `interview/stories.tsx` | Three STAR slots that open in place. Saved in the browser on blur, never sent anywhere |
 
 ## Motion

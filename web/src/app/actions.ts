@@ -19,6 +19,7 @@ import {
   type InterviewKind,
   type InterviewPrep,
   type InterviewRound,
+  type JobImport,
   type PracticeFeedback,
 } from '@/lib/types';
 
@@ -66,6 +67,10 @@ function readForm(form: FormData, clear: null | undefined): ApplicationInput {
 
 export async function createApplicationAction(_prev: FormState, form: FormData): Promise<FormState> {
   const input = readForm(form, undefined);
+  // Only the add form carries the job post's text (filled from a link or pasted text). The edit form
+  // leaves it out, so editing never clears it.
+  const jobDescription = field(form, 'jobDescription').slice(0, 20000);
+  if (jobDescription) input.jobDescription = jobDescription;
   if (!input.company || !input.role) return { error: 'Company and role are required.' };
   try {
     await api.create(input);
@@ -260,5 +265,24 @@ export async function practiceAnswerAction(id: string, _prev: PracticeState, for
     return { feedback: await api.practiceInterview(id, { question, answer }), question };
   } catch (error) {
     return { error: messageOf(error), question };
+  }
+}
+
+export type ImportState = { error?: string; result?: JobImport };
+
+/** Reads a job post from a link or from pasted text, to fill the add form. Nothing is saved here. */
+export async function importJobAction(input: { url?: string; text?: string }): Promise<ImportState> {
+  const url = withProtocol((input.url ?? '').trim());
+  const text = (input.text ?? '').trim();
+  try {
+    if (url) {
+      const parsed = new URL(url); // throws on text that is not a link
+      return { result: await api.importJob({ url: parsed.toString() }) };
+    }
+    if (text.length < 50) return { error: 'Paste the whole job post (at least 50 characters).' };
+    return { result: await api.importJob({ text: text.slice(0, 20000) }) };
+  } catch (error) {
+    if (error instanceof TypeError) return { error: 'That does not look like a link. Copy the full address of the job post.' };
+    return { error: messageOf(error) };
   }
 }

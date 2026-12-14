@@ -32,6 +32,7 @@ const fields = {
   appliedAt: isoDate,
   followUpAt: isoDate,
   notes: z.string().trim().max(2000),
+  jobDescription: z.string().trim().min(1).max(20000),
 };
 
 // strictObject: unknown fields are a 400, so a typo is never silently ignored.
@@ -44,6 +45,7 @@ export const createApplicationSchema = z.strictObject({
   appliedAt: fields.appliedAt.optional(),
   followUpAt: fields.followUpAt.optional(),
   notes: fields.notes.optional(),
+  jobDescription: fields.jobDescription.optional(),
 });
 export type CreateApplication = z.infer<typeof createApplicationSchema>;
 
@@ -59,6 +61,7 @@ export const updateApplicationSchema = z
     appliedAt: fields.appliedAt.nullable(),
     followUpAt: fields.followUpAt.nullable(),
     notes: fields.notes.nullable(),
+    jobDescription: fields.jobDescription.nullable(),
     // The whole list is sent each time (at most 20 rounds); null clears it.
     interviews: z.array(interviewRound).max(20).nullable(),
     // The ticked checklist items, without repeats; null clears them.

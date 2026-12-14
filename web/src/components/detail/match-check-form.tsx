@@ -9,7 +9,16 @@ import { readSkills, rememberSkills, subscribeSkills } from '@/lib/skills-storag
 
 const noSavedSkills = () => null;
 
-export function MatchCheckForm({ action, hasResult }: { action: (payload: FormData) => void; hasResult: boolean }) {
+export function MatchCheckForm({
+  action,
+  hasResult,
+  savedJobPost,
+}: {
+  action: (payload: FormData) => void;
+  hasResult: boolean;
+  // The job post's text saved when the job was added from a link or pasted text: it fills the box.
+  savedJobPost?: string;
+}) {
   const savedSkills = useSyncExternalStore(subscribeSkills, readSkills, noSavedSkills);
 
   function remember(event: FormEvent<HTMLFormElement>) {
@@ -36,12 +45,17 @@ export function MatchCheckForm({ action, hasResult }: { action: (payload: FormDa
             : 'Paste the job post and list your skills. The check shows which must-haves and nice-to-haves you already cover.'}
         </p>
       </div>
-      <Field label="Job post" htmlFor="job-description">
+      <Field
+        label="Job post"
+        htmlFor="job-description"
+        hint={savedJobPost ? 'Saved when you added this job. Edit it if the post has changed.' : undefined}
+      >
         <textarea
           id="job-description"
           name="jobDescription"
           required
           rows={8}
+          defaultValue={savedJobPost}
           placeholder="Paste the full job description here."
           className={`${textareaClasses} min-h-44`}
         />

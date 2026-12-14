@@ -11,6 +11,7 @@ import type {
   EmailDraft,
   EmailKind,
   InterviewKind,
+  JobImport,
   InterviewPrep,
   InterviewRound,
   PracticeFeedback,
@@ -100,6 +101,9 @@ export const api = {
     request<Application>(idPath(id), { method: 'PATCH', body: JSON.stringify(data) }),
   prepareInterview: (id: string, input: { kind?: InterviewKind }) =>
     request<InterviewPrep>(`${idPath(id)}/interview-prep`, { method: 'POST', body: JSON.stringify(input) }),
+  /** Reads a job post from a link or pasted text, to fill the add form. Stores nothing. */
+  importJob: (input: { url: string } | { text: string }) =>
+    request<JobImport>('/job-imports', { method: 'POST', body: JSON.stringify(input) }),
   practiceInterview: (id: string, input: { question: string; answer: string }) =>
     request<PracticeFeedback>(`${idPath(id)}/interview-practice`, { method: 'POST', body: JSON.stringify(input) }),
   draftEmail: (id: string, input: DraftRequest) =>

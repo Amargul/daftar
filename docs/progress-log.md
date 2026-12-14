@@ -39,6 +39,30 @@ where the last one stopped.
 - Seen: Gemini answered 503 "high demand" to the larger prep request several times in a row while small
   requests worked; a later attempt succeeded. The page shows the error and keeps the last saved set.
 
+## 2026-12-15: product direction (decided with the user)
+
+- Grow it as a focused product first. Test demand with a public demo and a waitlist before building
+  accounts, a paid AI tier and payments.
+
+## 2026-12-15: step 11, add a job from its link
+
+- The add drawer starts from the job post: paste a link (or the job text) and the company, role and
+  location fill in. The person checks them and saves; nothing is stored before that.
+- Order: the page's own job data (schema.org JobPosting, free and exact), otherwise the AI reads the
+  page text (contact details removed first). LinkedIn is refused on purpose: its rules forbid apps
+  reading its pages, so Daftar asks for the pasted text, which works for every site.
+- The job text is saved on the application (`jobDescription`, left out of the list) and fills the
+  match check, so the post is pasted once.
+- Safety: the server fetch reaches public addresses only, checked when resolved and after every
+  redirect, on ports 80 and 443, within 15 seconds and 3 MB, at most 3 imports at once.
+- Seen on live sites: Greenhouse and SmartRecruiters pages read well by AI in 2 to 4 seconds (neither
+  published JSON-LD in its HTML); Rozee.pk blocks apps (403 or a held connection), so it needs the
+  pasted text; closed jobs redirect to a careers page and are reported as "not a single job post".
+- Also fixed: on the detail page a long one-word company name broke mid-word next to three buttons.
+  The buttons now move under the name when both do not fit, and phones use a smaller size for long words.
+- Checked: API 145 unit and 67 e2e tests, web 50 tests, lint, type check, builds, and the browser at
+  1440, 1100, 768 and 390 px.
+
 ## Known limits
 
 - "Today" is the UTC calendar day. In Pakistan (UTC+5) the app is one day behind from midnight to 05:00
@@ -48,7 +72,6 @@ where the last one stopped.
 
 ## Ideas under discussion (not approved yet)
 
-- Fill the add form from a job link, with pasted job text as the fallback for sites that block fetching.
 - Calendar reminders for interviews and follow-ups, starting with "Add to calendar" (.ics file).
 - From the competitor research: contacts per application, stats, a keyword-gap view, a public demo.
 
