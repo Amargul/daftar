@@ -116,3 +116,17 @@ export async function analyzeApplicationAction(
     return { error: messageOf(error) };
   }
 }
+
+/** Sets (or clears, with an empty value) only the follow-up date: the "Next" block on the detail page. */
+export async function setFollowUpAction(id: string, _prev: FormState, form: FormData): Promise<FormState> {
+  if (!isApplicationId(id)) return { error: 'Application not found' };
+  const date = field(form, 'followUpAt');
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: 'Pick a date for the follow-up.' };
+  try {
+    await api.update(id, { followUpAt: date || null });
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  refresh(id);
+  return { ok: true };
+}

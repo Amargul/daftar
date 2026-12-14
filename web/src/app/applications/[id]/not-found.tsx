@@ -1,16 +1,11 @@
-import Link from 'next/link';
-import { buttonClasses } from '@/components/ui/button';
+// Shown when an application id is not valid or no longer exists (for example, after a delete).
+import { NotFoundView } from '@/components/not-found-view';
 
 export default function ApplicationNotFound() {
   return (
-    <main className="mx-auto w-full max-w-[var(--container-max)] px-6 py-12 max-md:px-4">
-      <h1 className="text-[22px] leading-[1.3] font-semibold tracking-[-0.01em] text-text">
-        Application not found
-      </h1>
-      <p className="mt-2 text-sm text-text-muted">It may have been deleted, or the link is wrong.</p>
-      <Link href="/" className={`${buttonClasses('secondary')} mt-6`}>
-        Back to applications
-      </Link>
-    </main>
+    <NotFoundView
+      title="This application is not in the register."
+      body="It may have been deleted, or the link is not quite right."
+    />
   );
 }

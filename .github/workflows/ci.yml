@@ -62,11 +62,11 @@ jobs:
 
   docker:
     name: Docker image and compose
-    needs: test
+    needs: [test, web]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Build the image and start the API with MongoDB
+      - name: Build the images and start MongoDB, the API and the web page
         run: docker compose up -d --build --wait --wait-timeout 180
       - name: Check /health
         run: curl -fsS http://127.0.0.1:3000/health
@@ -76,9 +76,11 @@ jobs:
             -H 'Content-Type: application/json' \
             -d '{"company":"CI Check","role":"Developer"}'
           curl -fsS http://127.0.0.1:3000/applications | grep -q '"company":"CI Check"'
-      - name: Show the API logs if something failed
+      - name: Check the web page shows it
+        run: curl -fsS http://127.0.0.1:3001/ | grep -q 'CI Check'
+      - name: Show the logs if something failed
         if: failure()
-        run: docker compose logs api
+        run: docker compose logs api web
       - name: Stop and remove the containers
         if: always()
         run: docker compose down -v

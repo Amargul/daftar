@@ -1,4 +1,4 @@
-// Talks to the Job Tracker API. Used on the server only (Server Components and
+// Talks to the Daftar API. Used on the server only (Server Components and
 // Server Actions), so the browser never calls the API directly and API_URL stays private.
 import type { Analysis, Application, ApplicationInput, ApplicationList, Status } from './types';
 import { isApplicationId } from './types';
@@ -24,8 +24,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       cache: 'no-store', // always fresh data, never a cached copy
       headers: { 'content-type': 'application/json', ...init.headers },
     });
-  } catch {
-    throw new ApiError(503, `Can't reach the API at ${API_URL}. Is it running?`);
+  } catch (error) {
+    // The address goes to the server log only. The visitor gets a plain message without it.
+    console.error(`Could not reach the API at ${API_URL}${path}`, error);
+    throw new ApiError(503, "The API did not answer. Check that it is running, then try again.");
   }
 
   if (response.status === 204) return undefined as T;

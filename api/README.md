@@ -1,6 +1,6 @@
-# Job Tracker API
+# Daftar API
 
-NestJS 12 (TypeScript, ES modules) REST API for the Job Tracker project. The build plan is in the root README.
+NestJS 12 (TypeScript, ES modules) REST API for Daftar, the job application tracker. The build plan is in the root README.
 
 ## Setup
 1. `npm install`

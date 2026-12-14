@@ -1,32 +1,43 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft } from '@phosphor-icons/react/dist/ssr';
-import { AnalysisPanel } from '@/components/analysis/analysis-panel';
 import { ApplicationFormDrawer } from '@/components/applications/application-form-drawer';
-import { DeleteApplicationButton } from '@/components/applications/delete-application-button';
-import { StatusBadge } from '@/components/ui/status-badge';
+import { Facts } from '@/components/detail/facts';
+import { ManageGroup } from '@/components/detail/manage-group';
+import { MatchSection } from '@/components/detail/match-section';
+import { NextBlock } from '@/components/detail/next-block';
+import { StageControl } from '@/components/detail/stage-control';
+import { SiteHeader } from '@/components/site-header';
 import { buttonClasses } from '@/components/ui/button';
 import { api, ApiError } from '@/lib/api';
-import { formatDate, isOverdue } from '@/lib/format';
+import { followUpStatus, formatDate } from '@/lib/format';
+import { isOpen } from '@/lib/pipeline';
 import { isApplicationId, type Application } from '@/lib/types';
 
-// Shown in place of a missing value, so empty facts stay quiet.
-function Empty() {
-  return <span className="text-text-muted">-</span>;
-}
-
 type RouteParams = { params: Promise<{ id: string }> };
+
+const pageClasses = 'mx-auto w-full max-w-300 px-5 md:px-8';
 
 export async function generateMetadata({ params }: RouteParams): Promise<Metadata> {
   const { id } = await params;
   if (!isApplicationId(id)) return { title: 'Application' };
   try {
     const application = await api.get(id);
-    return { title: `${application.company} · ${application.role}` };
+    return { title: `${application.company}, ${application.role}` };
   } catch {
     return { title: 'Application' };
   }
+}
+
+function AllApplicationsLink() {
+  return (
+    <Link
+      href="/"
+      className="inline-flex min-h-11 items-center text-[15px] font-medium text-anchor underline decoration-rule-strong underline-offset-4 hover:decoration-anchor"
+    >
+      All applications
+    </Link>
+  );
 }
 
 export default async function ApplicationPage({ params }: RouteParams) {
@@ -40,91 +51,90 @@ export default async function ApplicationPage({ params }: RouteParams) {
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     return (
-      <main className="mx-auto w-full max-w-[var(--container-max)] px-6 py-12 max-md:px-4">
-        <p role="alert" className="text-[13px] text-danger">
-          Could not load this application. Try again.
-        </p>
-        <Link href={`/applications/${id}`} className={`${buttonClasses('secondary')} mt-4`}>
-          Retry
-        </Link>
-      </main>
+      <>
+        <SiteHeader>
+          <AllApplicationsLink />
+        </SiteHeader>
+        <main className={`${pageClasses} py-16`}>
+          <div className="max-w-[52ch] border-t border-rule-strong pt-6">
+            <h1 className="font-serif text-[40px] leading-tight font-medium">This application did not load.</h1>
+            <p className="mt-3 text-[15px] text-muted">The API did not answer. Check that it is running, then try again.</p>
+            <Link href={`/applications/${id}`} className={`${buttonClasses('outline')} mt-6`}>
+              Try again
+            </Link>
+          </div>
+        </main>
+      </>
     );
   }
 
-  const overdue = isOverdue(application.followUpAt);
+  const followUp =
+    application.followUpAt && isOpen(application.status) ? followUpStatus(application.followUpAt, new Date()) : null;
+  const subtitle = [
+    application.location ? `${application.location}.` : null,
+    application.appliedAt ? `Applied ${formatDate(application.appliedAt)}.` : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
-    <main className="mx-auto w-full max-w-[var(--container-max)] px-6 max-md:px-4">
-      <header className="flex h-14 items-center justify-between border-b border-border">
-        <Link
-          href="/"
-          className="inline-flex h-8 items-center gap-1.5 rounded-control px-2 text-[13px] font-medium text-text-muted transition-colors duration-[120ms] ease-out hover:text-text"
-        >
-          <ArrowLeft size={16} aria-hidden />
-          Applications
-        </Link>
-        <div className="flex items-center gap-2">
-          <ApplicationFormDrawer mode="edit" application={application} />
-          <DeleteApplicationButton id={application.id} />
+    <>
+      <SiteHeader>
+        <AllApplicationsLink />
+      </SiteHeader>
+
+      <main className={`${pageClasses} pt-6 pb-20`}>
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[14px] text-muted">
+          <Link href="/" className="text-anchor underline decoration-rule-strong underline-offset-4 hover:decoration-anchor">
+            Applications
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" className="min-w-0 truncate">
+            {application.company}
+          </span>
+        </nav>
+
+        <div className="mt-8 flex flex-col gap-8 border-b border-rule-strong pb-10 md:flex-row md:items-end md:justify-between">
+          <div className="min-w-0">
+            <h1 className="font-serif text-[52px] leading-[0.98] font-normal tracking-[-0.02em] text-balance break-words md:text-[96px]">
+              {application.company}
+            </h1>
+            <p className="mt-4 font-serif text-[22px] leading-snug">{application.role}</p>
+            {subtitle ? <p className="mt-2 text-[15px] text-muted">{subtitle}</p> : null}
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <ApplicationFormDrawer mode="edit" application={application} />
+            <Link href="#run-check" className={buttonClasses('gold')}>
+              Run match check
+            </Link>
+          </div>
         </div>
-      </header>
 
-      <section className="pt-6">
-        <h1 className="text-[22px] leading-[1.3] font-semibold tracking-[-0.01em] text-text">
-          {application.company}
-        </h1>
-        <div className="mt-1 flex flex-wrap items-center gap-3">
-          <p className="text-sm text-text-muted">{application.role}</p>
-          <StatusBadge status={application.status} />
-        </div>
-
-        <dl className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
-          <div>
-            <dt className="text-xs font-medium text-text">Applied on</dt>
-            <dd className="num mt-1 text-[13px]">
-              {application.appliedAt ? formatDate(application.appliedAt) : <Empty />}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-text">Follow-up</dt>
-            <dd className="num mt-1 flex items-baseline gap-2 text-[13px]">
-              {application.followUpAt ? formatDate(application.followUpAt) : <Empty />}
-              {overdue ? <span className="font-sans text-xs font-medium text-danger">Overdue</span> : null}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-text">Location</dt>
-            <dd className="mt-1 text-sm">{application.location || <Empty />}</dd>
-          </div>
-        </dl>
-
-        {application.jobUrl ? (
-          <div className="mt-5 min-w-0">
-            <p className="text-xs font-medium text-text">Job post</p>
-            {/* noreferrer: the job board does not get this page's address. */}
-            <a
-              href={application.jobUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-1 block truncate text-sm text-accent underline underline-offset-2"
-            >
-              {application.jobUrl}
-            </a>
-          </div>
-        ) : null}
-
-        {application.notes ? (
+        <section aria-labelledby="stage-title" className="mt-10">
+          <h2 id="stage-title" className="font-serif text-[28px] font-medium">
+            Stage
+          </h2>
           <div className="mt-5">
-            <p className="text-xs font-medium text-text">Notes</p>
-            <p className="mt-1 max-w-[65ch] text-sm leading-normal whitespace-pre-line">{application.notes}</p>
+            <StageControl id={application.id} status={application.status} appliedAt={application.appliedAt} />
           </div>
-        ) : null}
-      </section>
+        </section>
 
-      <section className="mt-10 border-t border-border pt-8">
-        <h2 className="mb-6 text-sm font-semibold text-text">Match with this job</h2>
-        <AnalysisPanel applicationId={application.id} initial={application.analysis} />
-      </section>
-    </main>
+        <div className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] lg:gap-16">
+          <div className="min-w-0">
+            <MatchSection applicationId={application.id} initial={application.analysis} />
+          </div>
+
+          <aside aria-label="Facts and actions" className="flex min-w-0 flex-col gap-12">
+            <Facts application={application} followUp={followUp} />
+            <NextBlock application={application} followUp={followUp} />
+            <ManageGroup application={application} />
+          </aside>
+        </div>
+      </main>
+
+      <footer className={`${pageClasses} pb-16`}>
+        <p className="border-t border-rule-strong pt-5 text-[14px] text-muted">Changes save as you make them.</p>
+      </footer>
+    </>
   );
 }

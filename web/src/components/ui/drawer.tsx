@@ -1,13 +1,16 @@
 'use client';
-// A right-side drawer for the add and edit forms (see DESIGN.md, "DRAWER").
-// It is a modal dialog: focus moves in when it opens, stays inside while open,
+// The add and edit panel. On desktop it is a 480px panel from the right; below 768px it is a
+// bottom sheet. It is a modal dialog: focus moves in when it opens, stays inside while open,
 // and goes back to the button that opened it when it closes.
+// It renders into <body> through a portal: a parent with a transform or backdrop-filter
+// would otherwise trap the fixed-position panel inside itself.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { X } from '@phosphor-icons/react';
+import { createPortal } from 'react-dom';
 import { buttonClasses } from './button';
 
-// Same as --duration-drawer in globals.css. The panel stays mounted this long so it can slide out.
-const EXIT_MS = 180;
+// Opening takes 320ms and closing 240ms (the classes below match). The panel stays mounted
+// for the exit, so it can slide out before it is removed.
+const CLOSE_MS = 240;
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -53,7 +56,7 @@ export function Drawer({
   // Unmount only after the exit animation has had time to finish.
   useEffect(() => {
     if (open) return;
-    const timer = window.setTimeout(() => setMounted(false), EXIT_MS);
+    const timer = window.setTimeout(() => setMounted(false), CLOSE_MS);
     return () => window.clearTimeout(timer);
   }, [open]);
 
@@ -109,14 +112,15 @@ export function Drawer({
 
   if (!mounted) return null;
 
-  return (
+  // Tailwind only sees literal class names, so the two durations are written out in full below.
+  return createPortal(
     <>
-      {/* The scrim is a click target only. Keyboard users close with Escape or the close button. */}
+      {/* The scrim is a click target only. Keyboard users close with Escape or the Close button. */}
       <div
         aria-hidden="true"
         onClick={onClose}
-        className={`fixed inset-0 z-40 bg-scrim transition-opacity duration-150 ease-out ${
-          visible ? 'opacity-100' : 'opacity-0'
+        className={`fixed inset-0 z-40 bg-scrim ease-drawer transition-opacity ${
+          visible ? 'opacity-100 duration-[320ms]' : 'opacity-0 duration-[240ms]'
         }`}
       />
       <div
@@ -125,25 +129,23 @@ export function Drawer({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`fixed inset-y-0 right-0 z-50 flex w-screen flex-col rounded-l-surface border-l border-border bg-surface shadow-float outline-none transition-transform duration-[180ms] ease-out md:w-[440px] ${
-          visible ? 'translate-x-0' : 'translate-x-full'
-        }`}
+        className={`fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col bg-base outline-none ease-drawer transition-[translate,opacity] md:inset-x-auto md:inset-y-0 md:right-0 md:max-h-none md:w-[480px] md:border-l md:border-rule-strong ${
+          visible
+            ? 'translate-y-0 opacity-100 duration-[320ms] md:translate-x-0'
+            : 'pointer-events-none translate-y-full opacity-0 duration-[240ms] md:translate-x-full md:translate-y-0'
+        } motion-reduce:translate-none`}
       >
-        <div className="flex items-center justify-between gap-4 px-6 py-5">
-          <h2 id={titleId} className="text-xl leading-[1.3] font-semibold tracking-[-0.01em] text-text">
+        <div className="flex items-start justify-between gap-4 border-b border-rule px-6 pt-6 pb-5">
+          <h2 id={titleId} className="font-serif text-[32px] leading-[1.1] font-normal tracking-[-0.02em] text-ink">
             {title}
           </h2>
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={onClose}
-            className={buttonClasses('ghost', 'w-8 px-0')}
-          >
-            <X size={16} aria-hidden="true" />
+          <button type="button" onClick={onClose} className={buttonClasses('text', 'md', 'shrink-0')}>
+            Close
           </button>
         </div>
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }

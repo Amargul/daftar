@@ -1,17 +1,19 @@
 'use client';
 // The add and edit form, shown in the drawer. The list page uses it in create mode,
 // the detail page in edit mode.
-import { useActionState, useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useActionState, useCallback, useEffect, useId, useMemo, useState, type ChangeEvent } from 'react';
 import { useFormStatus } from 'react-dom';
-import { PencilSimple, Plus } from '@phosphor-icons/react';
 import { createApplicationAction, updateApplicationAction } from '@/app/actions';
 import { Button } from '@/components/ui/button';
 import { Drawer } from '@/components/ui/drawer';
 import { Field, FormError, inputClasses, textareaClasses } from '@/components/ui/field';
 import { toDateInput } from '@/lib/format';
-import { STATUSES, STATUS_LABELS, type Application } from '@/lib/types';
+import { STATUSES, STATUS_LABELS, type Application, type Status } from '@/lib/types';
 
 type Props = { mode: 'create' } | { mode: 'edit'; application: Application };
+
+// The overview dispatches this on the N key, so the add drawer opens without a button press.
+const ADD_EVENT = 'daftar:add-application';
 
 /** The trigger button plus the drawer it opens. */
 export function ApplicationFormDrawer(props: Props) {
@@ -20,16 +22,21 @@ export function ApplicationFormDrawer(props: Props) {
   const close = useCallback(() => setOpen(false), []);
   const isEdit = props.mode === 'edit';
 
+  useEffect(() => {
+    if (isEdit) return;
+    const openFromShortcut = () => setOpen(true);
+    window.addEventListener(ADD_EVENT, openFromShortcut);
+    return () => window.removeEventListener(ADD_EVENT, openFromShortcut);
+  }, [isEdit]);
+
   return (
     <>
       {isEdit ? (
-        <Button aria-haspopup="dialog" onClick={() => setOpen(true)}>
-          <PencilSimple size={16} aria-hidden="true" />
-          Edit
+        <Button variant="outline" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          Edit application
         </Button>
       ) : (
-        <Button variant="primary" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-          <Plus size={16} aria-hidden="true" />
+        <Button variant="gold" aria-haspopup="dialog" onClick={() => setOpen(true)}>
           Add application
         </Button>
       )}
@@ -38,6 +45,22 @@ export function ApplicationFormDrawer(props: Props) {
       </Drawer>
     </>
   );
+}
+
+type TextKey = 'company' | 'role' | 'location' | 'appliedAt' | 'followUpAt' | 'jobUrl' | 'notes';
+type Values = Record<TextKey, string> & { status: Status };
+
+function initialValues(application?: Application): Values {
+  return {
+    company: application?.company ?? '',
+    role: application?.role ?? '',
+    location: application?.location ?? '',
+    status: application?.status ?? 'applied',
+    appliedAt: toDateInput(application?.appliedAt),
+    followUpAt: toDateInput(application?.followUpAt),
+    jobUrl: application?.jobUrl ?? '',
+    notes: application?.notes ?? '',
+  };
 }
 
 function ApplicationForm(props: Props & { onDone: () => void }) {
@@ -54,17 +77,24 @@ function ApplicationForm(props: Props & { onDone: () => void }) {
   );
   const [state, formAction] = useActionState(action, {});
 
+  // The inputs are controlled, so React 19 clearing the form after an action cannot wipe
+  // what the person typed when a save fails.
+  const [values, setValues] = useState(() => initialValues(application));
+  const bind = (key: TextKey) => ({
+    value: values[key],
+    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setValues((current) => ({ ...current, [key]: event.target.value })),
+  });
+  const canSave = values.company.trim() !== '' && values.role.trim() !== '';
+
   // Close after a successful save. Each submit returns a new state object, so this runs once per save.
   useEffect(() => {
     if (state.ok) onDone();
   }, [state, onDone]);
 
   return (
-    // The form wraps the body and the footer, so the Save button submits it.
     <form action={formAction} className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 pb-6">
-        <FormError message={state.error} />
-
+      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">
         <Field label="Company" htmlFor={fieldId('company')}>
           <input
             id={fieldId('company')}
@@ -72,109 +102,136 @@ function ApplicationForm(props: Props & { onDone: () => void }) {
             required
             data-autofocus
             autoComplete="organization"
-            defaultValue={application?.company}
             className={inputClasses}
+            {...bind('company')}
           />
         </Field>
-
         <Field label="Role" htmlFor={fieldId('role')}>
-          <input
-            id={fieldId('role')}
-            name="role"
-            required
-            autoComplete="off"
-            defaultValue={application?.role}
-            className={inputClasses}
-          />
+          <input id={fieldId('role')} name="role" required autoComplete="off" className={inputClasses} {...bind('role')} />
         </Field>
-
-        <Field label="Location" htmlFor={fieldId('location')}>
+        <Field label="Location" htmlFor={fieldId('location')} optional>
           <input
             id={fieldId('location')}
             name="location"
             autoComplete="off"
-            defaultValue={application?.location}
+            placeholder="For example, Lahore, on-site"
             className={inputClasses}
+            {...bind('location')}
           />
         </Field>
 
-        <Field label="Status" htmlFor={fieldId('status')}>
-          <select
-            id={fieldId('status')}
-            name="status"
-            defaultValue={application?.status ?? 'applied'}
-            className={inputClasses}
-          >
-            {STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {STATUS_LABELS[status]}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <StageSegments name="status" value={values.status} onChange={(status) => setValues((c) => ({ ...c, status }))} />
 
         {/* Dates are stored as midnight UTC, so the plain yyyy-mm-dd value round-trips without shifting. */}
-        <Field label="Applied on" htmlFor={fieldId('appliedAt')}>
-          <input
-            id={fieldId('appliedAt')}
-            name="appliedAt"
-            type="date"
-            defaultValue={toDateInput(application?.appliedAt)}
-            className={`${inputClasses} num`}
-          />
-        </Field>
-
-        <Field label="Follow-up" htmlFor={fieldId('followUpAt')}>
-          <input
-            id={fieldId('followUpAt')}
-            name="followUpAt"
-            type="date"
-            defaultValue={toDateInput(application?.followUpAt)}
-            className={`${inputClasses} num`}
-          />
-        </Field>
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+          <Field label="Applied on" htmlFor={fieldId('appliedAt')} optional>
+            <input
+              id={fieldId('appliedAt')}
+              name="appliedAt"
+              type="date"
+              className={`${inputClasses} tnum`}
+              {...bind('appliedAt')}
+            />
+          </Field>
+          <Field label="Follow up on" htmlFor={fieldId('followUpAt')} optional>
+            <input
+              id={fieldId('followUpAt')}
+              name="followUpAt"
+              type="date"
+              className={`${inputClasses} tnum`}
+              {...bind('followUpAt')}
+            />
+          </Field>
+        </div>
 
         {/* A text box, not type="url": the server adds https:// to links typed without it, and a url type would refuse them. */}
-        <Field
-          label="Job post link"
-          htmlFor={fieldId('jobUrl')}
-          hint="The link to the job post. https:// is added if you leave it out."
-        >
+        <Field label="Job post link" htmlFor={fieldId('jobUrl')} optional hint="https:// is added if you leave it out.">
           <input
             id={fieldId('jobUrl')}
             name="jobUrl"
             inputMode="url"
             autoComplete="off"
-            defaultValue={application?.jobUrl}
             className={inputClasses}
+            {...bind('jobUrl')}
           />
         </Field>
 
-        <Field label="Notes" htmlFor={fieldId('notes')}>
+        <Field label="Notes" htmlFor={fieldId('notes')} optional>
           <textarea
             id={fieldId('notes')}
             name="notes"
-            rows={3}
-            defaultValue={application?.notes}
+            rows={4}
+            placeholder="Who you spoke to, what comes next"
             className={textareaClasses}
+            {...bind('notes')}
           />
         </Field>
       </div>
 
-      <div className="flex items-center justify-end gap-2 border-t border-border px-6 py-4">
-        <Button onClick={onDone}>Cancel</Button>
-        <SubmitButton />
+      <div className="flex flex-col gap-4 border-t border-rule px-6 py-4">
+        <FormError
+          message={state.error ? `Could not save. Your changes are still here. ${state.error}` : undefined}
+        />
+        <div className="flex items-center justify-end gap-3">
+          <Button variant="text" onClick={onDone}>
+            Cancel
+          </Button>
+          <SubmitButton label={application ? 'Save changes' : 'Save application'} disabled={!canSave} />
+        </div>
       </div>
     </form>
   );
 }
 
+// The six stages as a ledger segmented control: a radio group, so arrow keys and screen readers work natively.
+// The radios are visually hidden; the labels next to them carry the look and the focus ring.
+function StageSegments({
+  name,
+  value,
+  onChange,
+}: {
+  name: string;
+  value: Status;
+  onChange: (status: Status) => void;
+}) {
+  const uid = useId();
+  return (
+    <fieldset>
+      <legend className="mb-2 text-[13px] font-semibold text-ink">Stage</legend>
+      <div className="grid grid-cols-2 gap-px border border-rule-control bg-rule-control sm:grid-cols-3">
+        {STATUSES.map((status) => {
+          const id = `${uid}-${status}`;
+          return (
+            <div key={status} className="relative">
+              <input
+                id={id}
+                type="radio"
+                name={name}
+                value={status}
+                checked={value === status}
+                onChange={() => onChange(status)}
+                className="peer sr-only"
+              />
+              <label
+                htmlFor={id}
+                className="flex min-h-11 cursor-pointer items-center justify-center bg-base px-2 text-center font-sans text-[15px] text-ink transition-colors duration-150 ease-out hover:bg-tint peer-checked:bg-anchor peer-checked:text-on-anchor peer-focus-visible:outline-2 peer-focus-visible:outline-offset-[-4px] peer-focus-visible:outline-anchor peer-checked:hover:bg-anchor"
+              >
+                {STATUS_LABELS[status]}
+              </label>
+            </div>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 // Reads the pending state of the parent form, so it has to be a child of the <form>.
-function SubmitButton() {
+function SubmitButton({ label, disabled }: { label: string; disabled: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" variant="primary" disabled={pending}>
-      {pending ? 'Saving...' : 'Save'}
+    <Button type="submit" variant="gold" disabled={pending || disabled}>
+      {pending ? 'Saving' : label}
     </Button>
   );
 }

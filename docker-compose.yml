@@ -1,6 +1,7 @@
-# Starts the API and a local MongoDB with one command:
+# Starts the whole app with one command:
 #   docker compose up -d --build
-# The API is then at http://127.0.0.1:3000 (this computer only).
+# The web page is then at http://127.0.0.1:3001 and the API at http://127.0.0.1:3000
+# (this computer only).
 services:
   mongo:
     image: mongo:8
@@ -28,6 +29,17 @@ services:
       - "127.0.0.1:3000:3000"
     depends_on:
       mongo:
+        condition: service_healthy
+
+  web:
+    build: ./web
+    environment:
+      # The page calls the API from the server side, over the compose network.
+      API_URL: http://api:3000
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      api:
         condition: service_healthy
 
 volumes:

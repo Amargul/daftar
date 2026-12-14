@@ -1,36 +1,39 @@
-// The applications list. A Server Component: it loads the data on the server and
-// passes plain rows to the client pieces (only the drawer needs JavaScript in the browser).
+// The overview: the question for today, the chase band, the stage bar and the register.
+// A Server Component. Only the search field, the keys and the drawer run in the browser.
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 import { ApplicationFormDrawer } from '@/components/applications/application-form-drawer';
-import { ApplicationsTable } from '@/components/applications/applications-table';
-import { StatusTabs, type TabCounts } from '@/components/applications/status-tabs';
+import { ChaseToday } from '@/components/overview/chase-today';
+import { EmptyOverview } from '@/components/overview/empty-overview';
+import { KeyboardHint } from '@/components/overview/keyboard-hint';
+import { LoadFailed } from '@/components/overview/load-failed';
+import { QuestionHeadline } from '@/components/overview/question-headline';
+import { RegisterList } from '@/components/overview/register-list';
+import { RegisterSearch } from '@/components/overview/register-search';
+import { StageBar } from '@/components/overview/stage-bar';
+import { ViewTabs } from '@/components/overview/view-tabs';
+import { SiteHeader } from '@/components/site-header';
 import { buttonClasses } from '@/components/ui/button';
 import { api, ApiError } from '@/lib/api';
-import { isStatus, type Application, type Status } from '@/lib/types';
+import { chaseSummary, inView, matchesSearch, parseView, registerHref, stageCounts, todayLabel, viewCounts } from '@/lib/overview';
+import type { Application } from '@/lib/types';
 
 // The root layout's title template does not apply to its own page, so the full title is written here.
-export const metadata: Metadata = { title: 'Applications · Job Tracker' };
+export const metadata: Metadata = { title: 'Applications | Daftar' };
 
-function countByStatus(applications: Application[]): TabCounts {
-  const counts: TabCounts = {
-    all: applications.length,
-    saved: 0,
-    applied: 0,
-    interviewing: 0,
-    offer: 0,
-    rejected: 0,
-    withdrawn: 0,
-  };
-  for (const application of applications) counts[application.status] += 1;
-  return counts;
+const container = 'mx-auto w-full max-w-300 px-5 md:px-8';
+const MAX_QUERY_LENGTH = 100;
+
+/** The first value of a query parameter (Next gives an array when a parameter repeats). */
+function firstParam(value: string | string[] | undefined): string {
+  return (Array.isArray(value) ? value[0] : value) ?? '';
 }
 
-export default async function ApplicationsPage({ searchParams }: PageProps<'/'>) {
-  const { status: rawStatus } = await searchParams;
-  // An unknown status in the URL is ignored, so a bad link shows the full list.
-  const active: Status | undefined = typeof rawStatus === 'string' && isStatus(rawStatus) ? rawStatus : undefined;
+export default async function OverviewPage({ searchParams }: PageProps<'/'>) {
+  const params = await searchParams;
+  const view = parseView(firstParam(params.view));
+  const query = firstParam(params.q).trim().slice(0, MAX_QUERY_LENGTH);
+  const now = new Date();
 
   let all: Application[];
   try {
@@ -39,64 +42,102 @@ export default async function ApplicationsPage({ searchParams }: PageProps<'/'>)
     // Only API errors get the message here. Anything else goes to error.tsx.
     if (!(error instanceof ApiError)) throw error;
     return (
-      <Shell>
-        <div className="flex flex-col items-start gap-3 pt-12">
-          <p role="alert" className="text-[13px] text-danger">
-            Could not load applications. Try again.
-          </p>
-          <p className="text-[13px] text-text-muted">{error.message}</p>
-          <p className="text-[13px] text-text-muted">
-            Start the API with <code className="num">npm run start:dev</code> in the api folder.
-          </p>
-          <Link href={active ? `/?status=${active}` : '/'} className={buttonClasses('secondary')}>
-            Retry
-          </Link>
-        </div>
-      </Shell>
+      <>
+        <OverviewHeader now={now} addButton={false} />
+        <main id="main" className={`${container} pt-16 pb-24`}>
+          <LoadFailed message={error.message}>
+            <Link href={registerHref(view, query)} className={buttonClasses('outline')}>
+              Try again
+            </Link>
+          </LoadFailed>
+        </main>
+      </>
     );
   }
 
-  // The tab counts always cover the full list, so they stay right while a filter is on.
-  const counts = countByStatus(all);
-  const rows = active ? all.filter((application) => application.status === active) : all;
+  if (all.length === 0) {
+    return (
+      <>
+        <OverviewHeader now={now} addButton={false} />
+        <main id="main" className={`${container} py-16 md:py-24`}>
+          <EmptyOverview />
+        </main>
+      </>
+    );
+  }
+
+  const { headline, context, chase, coming } = chaseSummary(all, now);
+  const rows = all.filter((application) => inView(application, view) && matchesSearch(application, query));
+  const emptyText = query
+    ? 'No applications match that search.'
+    : view === 'closed'
+      ? 'Nothing closed yet.'
+      : 'Nothing active right now.';
 
   return (
-    <Shell active={active} counts={counts}>
-      {rows.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 pt-12">
-          <p className="text-sm text-text-muted">
-            {active ? 'No applications with this status.' : 'No applications yet.'}
-          </p>
-          <ApplicationFormDrawer mode="create" />
+    <>
+      <OverviewHeader now={now} addButton />
+      <main id="main">
+        <div className={`${container} pt-12 md:pt-16`}>
+          <QuestionHeadline headline={headline} context={context} />
         </div>
-      ) : (
-        <ApplicationsTable applications={rows} />
-      )}
-    </Shell>
+
+        <ChaseToday chase={chase} coming={coming} />
+
+        <div className={`${container} pt-12`}>
+          <section aria-label="Applications by stage">
+            <StageBar counts={stageCounts(all)} />
+          </section>
+
+          <section aria-labelledby="register-heading" className="mt-16">
+            <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+              <h2 id="register-heading" className="font-serif text-[40px] leading-tight text-ink">
+                All applications
+              </h2>
+              <RegisterSearch view={view} defaultValue={query} />
+            </div>
+
+            <div className="mt-6">
+              <ViewTabs view={view} counts={viewCounts(all)} query={query} />
+            </div>
+
+            {rows.length > 0 ? (
+              <RegisterList applications={rows} now={now} />
+            ) : (
+              <div className="mt-10 flex flex-col items-start gap-3 text-[15px] text-muted">
+                <p>{emptyText}</p>
+                {query ? (
+                  <Link href={registerHref(view)} className={buttonClasses('text')}>
+                    Clear search
+                  </Link>
+                ) : null}
+              </div>
+            )}
+
+            <KeyboardHint />
+          </section>
+        </div>
+      </main>
+
+      <footer className={`${container} mt-16 pb-16`}>
+        <div className="flex flex-col gap-2 border-t border-rule-strong pt-5 text-[14px] text-muted md:flex-row md:justify-between">
+          <p>Changes save as you make them.</p>
+          <p>Match scores are checked on demand against your skills.</p>
+        </div>
+      </footer>
+    </>
   );
 }
 
-// The top bar and the page container. Wide: title, tabs and Add on one line.
-// Below 1100px: title and Add on the first row, the tabs on a full-width second row.
-function Shell({ active, counts, children }: { active?: Status; counts?: TabCounts; children: ReactNode }) {
+/** The top bar. The add button shows only when the list loaded: a failed load must not offer a form that may fail too. */
+function OverviewHeader({ now, addButton }: { now: Date; addButton: boolean }) {
   return (
-    <main className="mx-auto w-full max-w-[1200px] px-4 md:px-6">
-      <header className="grid min-h-14 grid-cols-[1fr_auto] items-center gap-x-6 border-b border-border min-[1100px]:grid-cols-[auto_1fr_auto]">
-        <h1 className="col-start-1 row-start-1 text-[22px] leading-[1.3] font-semibold tracking-[-0.01em] text-text">
-          Applications
-        </h1>
-        {counts ? (
-          <StatusTabs
-            active={active}
-            counts={counts}
-            className="col-span-2 row-start-2 justify-self-stretch min-[1100px]:col-span-1 min-[1100px]:col-start-2 min-[1100px]:row-start-1 min-[1100px]:justify-self-end"
-          />
-        ) : null}
-        <div className="col-start-2 row-start-1 justify-self-end min-[1100px]:col-start-3">
-          <ApplicationFormDrawer mode="create" />
-        </div>
-      </header>
-      <div className="py-6">{children}</div>
-    </main>
+    <SiteHeader>
+      {/* Phones drop the date: the logo and the add button need the width. */}
+      <time dateTime={now.toISOString().slice(0, 10)} className="hidden text-[14px] text-muted tnum sm:block">
+        {todayLabel(now)}
+      </time>
+      {addButton ? <ApplicationFormDrawer mode="create" /> : null}
+    </SiteHeader>
   );
 }

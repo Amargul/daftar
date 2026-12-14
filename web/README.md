@@ -1,25 +1,48 @@
-# Job Tracker web page
+# Daftar web app
 
-Next.js 16 (App Router, React 19, Tailwind CSS 4) front end for the Job Tracker API in `../api`.
+Next.js 16 (App Router, React 19, Tailwind CSS 4) front end for the API in `../api`.
 
-- `/` lists your applications with status filters and counts. "Add application" and "Edit" open a drawer form.
-- `/applications/<id>` shows one application and the AI match check: paste a job post and your skills to get a match score, with must-have and nice-to-have skills marked matched or missing.
+- `/` is the overview: today's chase, the stage bar and the register, with search (`/`), filters
+  and the add drawer (`N`).
+- `/applications/<id>` is one application: the stage control, the AI match check, its facts, the
+  follow-up date and delete.
+- Loading skeletons, an empty register, a failed load and a designed 404 page are all handled.
 
 ## How it talks to the API
-Pages are Server Components and forms use Server Actions (`src/app/actions.ts`), so the browser never calls the API directly. The API address is `API_URL` (default `http://127.0.0.1:3000`, see `.env.example`). No secrets live here: the Gemini key stays in the API.
+
+Pages are Server Components and forms use Server Actions (`src/app/actions.ts`), so the browser never
+calls the API directly. The API address is `API_URL` (default `http://127.0.0.1:3000`, see
+`.env.example`). If the API is down, the page says so without showing the address; the address goes to
+the server log. No secrets live here: the Gemini key stays in the API.
 
 ## Run
+
 ```bash
 npm install
 npm run dev     # http://localhost:3001 (start the API first)
-npm test        # unit tests for src/lib helpers
+npm test        # unit tests for the src/lib helpers
 npm run lint
 npm run build
 ```
 
+## Docker
+
+`Dockerfile` builds a small standalone image (`NEXT_OUTPUT=standalone`, a non-root user, port 3001).
+The repo-root `docker-compose.yml` runs it next to the API with `API_URL=http://api:3000`.
+
 ## Structure
-- `src/app/` pages, loading and error states, Server Actions
-- `src/components/ui/` small shared pieces (button, status badge, match score, form fields, drawer)
-- `src/components/applications/`, `src/components/analysis/` the list, the drawer form and the AI panel
+
+- `src/app/` pages, loading, error and not-found states, Server Actions, the favicon (`icon.svg`)
+- `src/components/overview/` the question headline, chase band, stage bar, search, tabs and register
+- `src/components/detail/` the stage control, match block and check form, facts, follow-up and delete
+- `src/components/applications/` the add and edit drawer form
+- `src/components/ui/` shared pieces: button, chip, field, drawer
+- `src/components/brand/` the Ledger D logo
 - `src/lib/` API client, types and helpers (with tests)
-- `DESIGN.md` the design rules every screen follows
+- `DESIGN.md` the design system every screen follows
+
+## Security headers
+
+`next.config.ts` sends `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: strict-origin-when-cross-origin` and a permissions policy that turns off the camera,
+microphone and location. It also hides the `X-Powered-By` header.

@@ -1,4 +1,4 @@
-// The shapes the Job Tracker API sends back (see api/README.md).
+// The shapes the Daftar API sends back (see api/README.md).
 
 export const STATUSES = ['saved', 'applied', 'interviewing', 'offer', 'rejected', 'withdrawn'] as const;
 export type Status = (typeof STATUSES)[number];
