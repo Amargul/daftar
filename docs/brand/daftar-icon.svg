@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="c1f-title">
+  <title id="c1f-title">Daftar</title>
+  <!-- Simplified for 16-32px: no binding rings, heavier stem, thicker gold rule, mark at 80% of tile -->
+  <rect width="256" height="256" rx="48" fill="#0C3C2D"/>
+  <g transform="translate(128 128) scale(0.8) translate(-128 -128)">
+    <path fill="#F6F2E9" fill-rule="evenodd" d="M48 38H128A80 80 0 0 1 128 198H48Z M96 70H128A48 48 0 0 1 128 166H96Z"/>
+    <rect x="48" y="204" width="160" height="14" fill="#C9A24A"/>
+  </g>
+</svg>
